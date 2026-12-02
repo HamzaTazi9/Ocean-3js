@@ -71,7 +71,7 @@ Only commit when the student asks you to. When you do, the commit message MUST u
 - TSL works with `WebGPURenderer` (`three/webgpu`).
 
 ## Working together (two people)
-- Do not work directly on `main`. Make one branch per issue (e.g. `feat/12-sea-lights`) and merge via a pull request.
+- Do not work directly on `main`. Make one branch per issue named `yourname/issueN` (e.g. `hamza/issue12`) and merge via a pull request.
 - Run `git pull` before you start working, and again before you push.
 - Never force push. Never rewrite shared history.
 
@@ -98,11 +98,23 @@ The user is a beginner learning OOP and an AI-assisted workflow. Explain what yo
 When the student says "solve issue #N" (or similar):
 1. Read the issue (use `gh issue view N` if logged in, otherwise ask the student to paste it). Summarise the goal and the checklist back in one or two sentences.
 2. If anything is unclear, ask questions first. Do not guess.
-3. Create a branch from an up-to-date `main`: `git pull`, then `feat/N-short-name` (or `fix/N-short-name`).
+3. Create a branch from an up-to-date `main`: `git pull`, then `git switch -c yourname/issueN` (e.g. `hamza/issue12`).
 4. Work in small steps. Only touch the files the issue is about. Explain each step in plain language.
 5. Commit in small steps with `Refs #N`. Do not add features that are not in the issue.
 6. Check the "definition of done" below and tick off the issue checklist together with the student.
-7. Open a pull request. Closing the issue (`Fixes #N` plus the student's reflection) is done as described below.
+7. Push the branch (`git push -u origin yourname/issueN`) and open a pull request into `main`. Use a title in the same style as the commit (e.g. `feat: add sea lights`). Use this description:
+
+```
+## Wat
+What was done, in one or two sentences.
+
+## Getest
+How you tested it (browser, mobile-sized window, `npm run build`).
+
+Fixes #N
+```
+8. Ask the other student to review ("Files changed") and merge. Closing the issue (`Fixes #N` plus the student's reflection) is done as described below.
+9. Clean up after the merge: `git switch main`, `git pull`, `git branch -d yourname/issueN`.
 
 ## Definition of done
 - `npm run build` succeeds.
