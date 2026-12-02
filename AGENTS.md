@@ -103,12 +103,14 @@ The user is a beginner learning OOP and an AI-assisted workflow. Explain what yo
 ## Solving an issue
 When the student says "solve issue #N" (or similar):
 1. Read the issue (use `gh issue view N` if logged in, otherwise ask the student to paste it). Summarise the goal and the checklist back in one or two sentences.
-2. If anything is unclear, ask questions first. Do not guess.
-3. Create a branch from an up-to-date `main`: `git pull`, then `git switch -c yourname/issueN` (e.g. `hamza/issue12`).
-4. Work in small steps. Only touch the files the issue is about. Explain each step in plain language.
-5. Commit in small steps with `Refs #N`. Do not add features that are not in the issue.
-6. Check the "definition of done" below and tick off the issue checklist together with the student.
-7. Push the branch (`git push -u origin yourname/issueN`) and open a pull request into `main`. Use a title in the same style as the commit (e.g. `feat: add sea lights`). Use this description:
+2. Check that nobody else is already working on it: look at the issue's assignee (`gh issue view N --json assignees`) and at existing branches (`git fetch`, then `git branch -r` and look for `*/issueN`). If someone else has the issue or a branch for it, stop and tell the student to talk to that person first.
+3. If the issue has no assignee, ask the student to assign it to themselves (`gh issue edit N --add-assignee @me`, or "assign yourself" on GitHub) and to tell their teammate, before any coding starts.
+4. If anything is unclear, ask questions first. Do not guess.
+5. Create a branch from an up-to-date `main`: `git pull`, then `git switch -c yourname/issueN` (e.g. `hamza/issue12`). Push it early (`git push -u origin yourname/issueN`) so the teammate can see that the issue is taken.
+6. Work in small steps. Only touch the files the issue is about. Explain each step in plain language.
+7. Commit in small steps with `Refs #N`. Do not add features that are not in the issue.
+8. Check the "definition of done" below and tick off the issue checklist together with the student.
+9. Push the branch (`git push -u origin yourname/issueN`) and open a pull request into `main`. Use a title in the same style as the commit (e.g. `feat: add sea lights`). Use this description:
 
 ```
 ## Wat
@@ -119,8 +121,8 @@ How you tested it (browser, mobile-sized window, `npm run build`).
 
 Fixes #N
 ```
-8. Ask the other student to review ("Files changed") and merge. Closing the issue (`Fixes #N` plus the student's reflection) is done as described below.
-9. Clean up after the merge: `git switch main`, `git pull`, `git branch -d yourname/issueN`.
+10. Ask the other student to review ("Files changed") and merge. Closing the issue (`Fixes #N` plus the student's reflection) is done as described below.
+11. Clean up after the merge: `git switch main`, `git pull`, `git branch -d yourname/issueN`.
 
 ## Definition of done
 - `npm run build` succeeds.
