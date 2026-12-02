@@ -2,8 +2,7 @@ name: "🐞 Bug"
 description: "Iets werkt niet zoals verwacht."
 title: "[Bug] "
 labels: ["bug"]
-# Zet hier je eigen project-bord, dan komt elk issue er automatisch op:
-# projects: ["GEBRUIKERSNAAM/PROJECTNUMMER"]
+projects: ["HamzaTazi9/1"]
 body:
   - type: markdown
     attributes:
