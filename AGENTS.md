@@ -65,6 +65,12 @@ Only commit when the student asks you to. When you do, the commit message MUST u
   - `fix(camera): correct aspect ratio on resize`
   - `chore: add vite and three dependencies`
 
+## Step by step: commit and push every finished step
+- Work strictly step by step. One small step at a time; never add several features or a whole folder structure at once.
+- When a step is finished (it works and `npm run build` succeeds), it MUST be committed and pushed before the next step starts.
+- Remind the students: if a finished step is not committed and pushed yet, say so before doing anything else, and propose the commit message. Keep reminding until it is done.
+- Before you push, run `git pull`, then push the branch with `git push -u origin <branch>`.
+
 ## Shaders: use TSL
 - Write shaders with **TSL (Three Shading Language)** from three.js, not raw GLSL strings or `ShaderMaterial`.
 - Use node materials (e.g. `MeshStandardNodeMaterial`) and import from `three/tsl`.
