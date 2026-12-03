@@ -1,17 +1,35 @@
 <script setup>
 // Eén hoofdstuk van het verhaal. Wordt voor elk hoofdstuk hergebruikt.
 // De namen komen overeen met het API-contract (hoofdstukken: titel, tekst, bron).
-defineProps({
+import { computed } from 'vue'
+import Beat from './Beat.vue'
+
+const props = defineProps({
   titel: { type: String, required: true },
   tekst: { type: String, required: true },
   bron: { type: String, default: '' },
+})
+
+// Knipt de tekst op zinsgrenzen (na . ! of ?) en zet telkens twee zinnen in één beat.
+// Er worden geen woorden aangepast of weggelaten, de tekst blijft zoals hij is.
+const SENTENCES_PER_BEAT = 2
+
+const beats = computed(() => {
+  const sentences = props.tekst.split(/(?<=[.!?])\s+/)
+  const result = []
+  for (let i = 0; i < sentences.length; i += SENTENCES_PER_BEAT) {
+    result.push(sentences.slice(i, i + SENTENCES_PER_BEAT).join(' '))
+  }
+  return result
 })
 </script>
 
 <template>
   <section class="chapter">
     <h2>{{ titel }}</h2>
-    <p class="chapter-text">{{ tekst }}</p>
+    <div class="beats">
+      <Beat v-for="(beat, index) in beats" :key="index" :tekst="beat" />
+    </div>
     <p v-if="bron" class="chapter-source">Bron: {{ bron }}</p>
   </section>
 </template>
@@ -34,11 +52,12 @@ defineProps({
   color: #ffffff;
 }
 
-.chapter-text {
-  max-width: 40ch;
-  margin: 0;
-  color: #ffffff;
-  font-size: 1.25rem;
+/* De beats staan onder elkaar met ruimte ertussen. */
+.beats {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
 }
 
 .chapter-source {
