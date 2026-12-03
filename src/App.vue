@@ -4,11 +4,26 @@ import Sea from './three/Sea.js'
 import Chapter from './components/Chapter.vue'
 import DreamPicker from './components/DreamPicker.vue'
 
-// Voorbeeldhoofdstukken (placeholder). De echte tekst komt later, met bron.
+// De hoofdstukken van het verhaal. Bron van alle drie: het dagboek van Mohamed in El País.
 const chapters = [
-  { titel: 'Hoofdstuk 1', tekst: 'Voorbeeldtekst voor het eerste hoofdstuk.', bron: 'voorbeeld' },
-  { titel: 'Hoofdstuk 2', tekst: 'Voorbeeldtekst voor het tweede hoofdstuk.', bron: 'voorbeeld' },
-  { titel: 'Hoofdstuk 3', tekst: 'Voorbeeldtekst voor het derde hoofdstuk.', bron: 'voorbeeld' },
+  {
+    titel: 'Hoofdstuk 1 — De hoop op een beter leven',
+    tekst:
+      'Mohamed is een jonge man uit Marokko. Hij studeerde elektrotechniek en werkte in een fabriek, maar verdiende nauwelijks genoeg om van te leven. Zijn familie had het financieel moeilijk en hij wilde hen helpen. Hij zag weinig toekomst in zijn eigen land en besloot de gevaarlijke oversteek naar Ceuta te maken. Hij hoopte in Europa een kans te krijgen om te werken en een beter leven op te bouwen. Op 30 juli 2026 bereikte hij Ceuta. Hij had zijn reis gemaakt, maar wist nog niet wat hem te wachten stond.',
+    bron: 'El País',
+  },
+  {
+    titel: 'Hoofdstuk 2 — Overleven in Ceuta',
+    tekst:
+      'Mohamed dacht dat zijn aankomst in Ceuta een nieuwe start zou betekenen. In werkelijkheid begon daar een dagelijkse strijd om te overleven. Hij had geen vaste slaapplaats, onvoldoende eten en nauwelijks toegang tot drinkwater. Hij sliep buiten en moest voortdurend zoeken naar een plek om te rusten en iets te eten. In El Tarajal ontmoette hij andere jonge migranten. Samen probeerden ze te overleven door hun geld te delen en elkaar te helpen. Ondanks de moeilijke omstandigheden bleef Mohamed hopen op een toekomst waarin hij kon werken en zijn familie kon ondersteunen.',
+    bron: 'El País',
+  },
+  {
+    titel: 'Hoofdstuk 3 — Een toekomst in onzekerheid',
+    tekst:
+      'Na vijftien dagen in Ceuta wist Mohamed nog steeds niet wat er met hem zou gebeuren. Hij leefde in onzekerheid en was bang om teruggestuurd te worden naar Marokko. Toch bleef hij geloven dat hij een kans verdiende. Hij wilde werken, bijdragen aan de samenleving en zijn familie helpen. Samen met andere migranten maakte hij spandoeken om hun situatie zichtbaar te maken. Ze wilden duidelijk maken dat ze niet alleen op zoek waren naar een beter leven, maar ook bereid waren om daarvoor te werken. Wanneer de journaliste afscheid van hem neemt, vraagt Mohamed haar om hulp. Zijn woorden tonen hoe groot zijn wanhoop is en hoe sterk zijn hoop op een toekomst blijft.',
+    bron: 'El País',
+  },
 ]
 
 // De droom die de bezoeker koos. Leeg tot er op een knop is geklikt.
