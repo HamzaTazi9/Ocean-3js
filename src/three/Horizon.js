@@ -27,16 +27,16 @@ export default class Horizon {
   }
 
   createGlow() {
-    // Een breed vlak achter de stad. Onderaan de volle oranje kleur,
-    // naar boven toe steeds doorzichtiger, zodat de gloed zacht in de lucht overloopt.
-    this.glowGeometry = new PlaneGeometry(500, 14)
+    // Een breed vlak achter de stad: de zonsondergang als smalle oranje band vlak boven de horizon.
+    // Onderaan (op de waterlijn) de volle oranje kleur, naar boven toe snel doorzichtiger.
+    this.glowGeometry = new PlaneGeometry(500, 10)
     this.glowMaterial = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
     this.glowMaterial.colorNode = color(GLOW_COLOR)
     // TSL: uv().y is 0 onderaan en 1 bovenaan het vlak.
-    this.glowMaterial.opacityNode = float(1).sub(uv().y).pow(4).mul(0.85)
+    this.glowMaterial.opacityNode = float(1).sub(uv().y).pow(1.8)
 
     const glow = new Mesh(this.glowGeometry, this.glowMaterial)
-    glow.position.set(0, 5, -DISTANCE - 1) // onderkant net onder de waterlijn
+    glow.position.set(0, 4.8, -DISTANCE - 1) // onderkant precies op de waterlijn
     this.group.add(glow)
   }
 
