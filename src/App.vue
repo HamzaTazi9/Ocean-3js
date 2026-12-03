@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import Sea from './three/Sea.js'
 import Chapter from './components/Chapter.vue'
+import DreamPicker from './components/DreamPicker.vue'
 
 // Voorbeeldhoofdstukken (placeholder). De echte tekst komt later, met bron.
 const chapters = [
@@ -9,6 +10,9 @@ const chapters = [
   { titel: 'Hoofdstuk 2', tekst: 'Voorbeeldtekst voor het tweede hoofdstuk.', bron: 'voorbeeld' },
   { titel: 'Hoofdstuk 3', tekst: 'Voorbeeldtekst voor het derde hoofdstuk.', bron: 'voorbeeld' },
 ]
+
+// De droom die de bezoeker koos. Leeg tot er op een knop is geklikt.
+const gekozenDroom = ref('')
 
 const sceneContainer = ref(null)
 let sea = null
@@ -41,6 +45,12 @@ onBeforeUnmount(() => {
       :bron="chapter.bron"
     />
   </div>
+
+  <section class="dream-section">
+    <h2>Waar zou jij voor vertrekken?</h2>
+    <DreamPicker @kies="gekozenDroom = $event" />
+    <p v-if="gekozenDroom" class="chosen">Je koos: {{ gekozenDroom }}</p>
+  </section>
 </template>
 
 <style>
@@ -77,6 +87,31 @@ body {
 .chapters {
   position: relative;
   z-index: 1;
+}
+
+/* Het scherm waar de bezoeker een droom kiest, ook gecentreerd boven de zee. */
+.dream-section {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.dream-section h2 {
+  margin: 0 0 1.5rem;
+  color: #ffffff;
+}
+
+.chosen {
+  margin: 1.5rem 0 0;
+  color: #ffffff;
+  font-size: 1.125rem;
 }
 
 .content h1 {
