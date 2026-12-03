@@ -6,7 +6,8 @@ import {
   Object3D,
   PlaneGeometry,
 } from 'three/webgpu'
-import { float, max, smoothstep, uv } from 'three/tsl'
+import { float, max, positionLocal, smoothstep, uv, vec3 } from 'three/tsl'
+import { waveHeight } from './Water.js'
 
 // Elke droom heeft een vaste kleur.
 const DREAM_COLORS = {
@@ -38,6 +39,9 @@ export default class Lights {
     const core = float(1).sub(smoothstep(0.12, 0.2, distanceToCenter))
     const glow = float(1).sub(distanceToCenter).max(0).pow(3).mul(0.6)
     this.material.opacityNode = max(core, glow)
+    // TSL: elk lichtje gaat mee op en neer met de golf op zijn plek.
+    const height = waveHeight(positionLocal.x, positionLocal.z)
+    this.material.positionNode = positionLocal.add(vec3(0, height, 0))
 
     this.mesh = new InstancedMesh(this.geometry, this.material, SAMPLE_COUNT)
     this.placeSampleLights()
