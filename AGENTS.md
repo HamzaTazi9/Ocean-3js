@@ -1,7 +1,7 @@
 # Agent instructions
 
 ## Project: "Lichtjes op donker water"
-A 3D scrollytelling site (school project, Build: Digital products, Thomas More) by Amel and Hamza about the crossing to Ceuta at the end of July 2026. We tell the story through one boy (Youssef). On our sea every visitor leaves their own light (a "lichtje") behind.
+A 3D scrollytelling site (school project, Build: Digital products, Thomas More) by Amel and Hamza about the crossing to Ceuta at the end of July 2026. We tell the story through one boy (Mohamed). On our sea every visitor leaves their own light (a "lichtje") behind.
 
 - Goal: the visitor feels the person behind the news figure (scale, closeness, participation).
 - Audience: young people aged 16 to 30 in Belgium and the Netherlands.
@@ -9,7 +9,7 @@ A 3D scrollytelling site (school project, Build: Digital products, Thomas More) 
 - Language of the site: Dutch.
 
 ### Story flow (one continuous 3D scene, scrolling top to bottom)
-1. The sea (start), 2. Zoom in on Youssef, 3. His life, 4. The crossing (night, mist), 5. His outcome and the figures, 6. Your light (choose a dream), 7. Finale (sea full of all visitors' lights, live).
+1. The sea (start), 2. Zoom in on Mohamed, 3. His life, 4. The crossing (night, mist), 5. His outcome and the figures, 6. Your light (choose a dream), 7. Finale (sea full of all visitors' lights, live).
 
 ### Stack
 - **This repo = frontend**: Vue + Vite + Three.js, deployed on Vercel. Start with `npm start`, build with `npm run build`.
