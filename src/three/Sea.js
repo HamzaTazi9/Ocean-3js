@@ -31,7 +31,7 @@ export default class Sea {
     this.scene.add(this.lights.mesh)
 
     this.mist = new Mist()
-    this.scene.add(this.mist.mesh)
+    this.scene.add(this.mist.group)
 
     this.renderer = new WebGPURenderer({ antialias: true })
 
@@ -54,6 +54,9 @@ export default class Sea {
 
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
+
+    // Op gsm ook minder mist.
+    this.mist.setMobile(isMobile)
 
     // Op gsm minder pixels tekenen, zodat het vlot blijft lopen.
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2))
