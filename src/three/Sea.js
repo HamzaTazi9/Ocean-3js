@@ -1,6 +1,7 @@
 import { Color, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu'
+import Water from './Water.js'
 
-const SEA_COLOR = '#020a14'
+const SKY_COLOR = '#101D2B' // dezelfde kleur als het water in de verte
 const MOBILE_WIDTH = 768
 
 // Beheert de Three.js-scène: scène, camera, renderer en de animatielus.
@@ -10,10 +11,13 @@ export default class Sea {
     this.container = container
 
     this.scene = new Scene()
-    this.scene.background = new Color(SEA_COLOR)
+    this.scene.background = new Color(SKY_COLOR)
 
     this.camera = new PerspectiveCamera(60, 1, 0.1, 1000)
     this.camera.position.set(0, 2, 10)
+
+    this.water = new Water()
+    this.scene.add(this.water.mesh)
 
     this.renderer = new WebGPURenderer({ antialias: true })
 
@@ -49,6 +53,7 @@ export default class Sea {
   dispose() {
     this.renderer.setAnimationLoop(null)
     window.removeEventListener('resize', this.onResize)
+    this.water.dispose()
     this.renderer.dispose()
     this.renderer.domElement.remove()
   }
