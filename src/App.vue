@@ -1,6 +1,14 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import Sea from './three/Sea.js'
+import Chapter from './components/Chapter.vue'
+
+// Voorbeeldhoofdstukken (placeholder). De echte tekst komt later, met bron.
+const chapters = [
+  { titel: 'Hoofdstuk 1', tekst: 'Voorbeeldtekst voor het eerste hoofdstuk.', bron: 'voorbeeld' },
+  { titel: 'Hoofdstuk 2', tekst: 'Voorbeeldtekst voor het tweede hoofdstuk.', bron: 'voorbeeld' },
+  { titel: 'Hoofdstuk 3', tekst: 'Voorbeeldtekst voor het derde hoofdstuk.', bron: 'voorbeeld' },
+]
 
 const sceneContainer = ref(null)
 let sea = null
@@ -23,6 +31,16 @@ onBeforeUnmount(() => {
     <p class="subtitle">Eind juli 2026 zwommen 50.000 tot 60.000 mensen naar Ceuta.</p>
     <p class="source">Bron: NOS</p>
   </main>
+
+  <div class="chapters">
+    <Chapter
+      v-for="chapter in chapters"
+      :key="chapter.titel"
+      :titel="chapter.titel"
+      :tekst="chapter.tekst"
+      :bron="chapter.bron"
+    />
+  </div>
 </template>
 
 <style>
@@ -53,6 +71,12 @@ body {
   align-items: center;
   justify-content: center;
   text-align: center;
+}
+
+/* De hoofdstukken komen ook boven de scène te liggen. */
+.chapters {
+  position: relative;
+  z-index: 1;
 }
 
 .content h1 {
