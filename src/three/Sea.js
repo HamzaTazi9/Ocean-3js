@@ -1,0 +1,55 @@
+import { Color, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu'
+
+const SEA_COLOR = '#020a14'
+const MOBILE_WIDTH = 768
+
+// Beheert de Three.js-scène: scène, camera, renderer en de animatielus.
+// Deze klasse weet niets van Vue, zodat de scène los staat van de componenten.
+export default class Sea {
+  constructor(container) {
+    this.container = container
+
+    this.scene = new Scene()
+    this.scene.background = new Color(SEA_COLOR)
+
+    this.camera = new PerspectiveCamera(60, 1, 0.1, 1000)
+    this.camera.position.set(0, 2, 10)
+
+    this.renderer = new WebGPURenderer({ antialias: true })
+
+    // Zo blijft "this" naar deze klasse wijzen als de browser de functie oproept.
+    this.onResize = this.onResize.bind(this)
+    this.render = this.render.bind(this)
+  }
+
+  start() {
+    this.container.appendChild(this.renderer.domElement)
+    this.onResize()
+    window.addEventListener('resize', this.onResize)
+    this.renderer.setAnimationLoop(this.render)
+  }
+
+  onResize() {
+    const width = window.innerWidth
+    const height = window.innerHeight
+    const isMobile = width < MOBILE_WIDTH
+
+    this.camera.aspect = width / height
+    this.camera.updateProjectionMatrix()
+
+    // Op gsm minder pixels tekenen, zodat het vlot blijft lopen.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2))
+    this.renderer.setSize(width, height)
+  }
+
+  render() {
+    this.renderer.render(this.scene, this.camera)
+  }
+
+  dispose() {
+    this.renderer.setAnimationLoop(null)
+    window.removeEventListener('resize', this.onResize)
+    this.renderer.dispose()
+    this.renderer.domElement.remove()
+  }
+}
