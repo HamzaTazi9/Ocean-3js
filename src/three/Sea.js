@@ -1,6 +1,7 @@
 import { Color, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu'
 import Horizon from './Horizon.js'
 import Lights from './Lights.js'
+import Mist from './Mist.js'
 import Water from './Water.js'
 
 const SKY_COLOR = '#101D2B' // dezelfde kleur als het water in de verte
@@ -28,6 +29,9 @@ export default class Sea {
 
     this.lights = new Lights()
     this.scene.add(this.lights.mesh)
+
+    this.mist = new Mist()
+    this.scene.add(this.mist.mesh)
 
     this.renderer = new WebGPURenderer({ antialias: true })
 
@@ -66,6 +70,7 @@ export default class Sea {
     this.horizon.dispose()
     this.water.dispose()
     this.lights.dispose()
+    this.mist.dispose()
     this.renderer.dispose()
     this.renderer.domElement.remove()
   }
