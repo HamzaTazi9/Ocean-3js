@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import Sea from './three/Sea.js'
 import Chapter from './components/Chapter.vue'
 import DreamPicker from './components/DreamPicker.vue'
+import Navigation from './components/Navigation.vue'
 
 // De hoofdstukken van het verhaal. Bron van alle drie: het dagboek van Mohamed in El País.
 const chapters = [
@@ -45,6 +46,7 @@ onBeforeUnmount(() => {
 <template>
   <div ref="sceneContainer" class="scene"></div>
   <div class="shade"></div>
+  <Navigation />
 
   <main class="content">
     <h1>Lichtjes op donker water</h1>
@@ -52,7 +54,7 @@ onBeforeUnmount(() => {
     <p class="source">Bron: NOS</p>
   </main>
 
-  <div class="chapters">
+  <div id="verhaal" class="chapters">
     <Chapter
       v-for="chapter in chapters"
       :key="chapter.titel"
@@ -98,21 +100,24 @@ body {
 .content {
   position: relative;
   z-index: 1;
-  padding: 2rem;
+  /* Bovenaan veel ruimte, zodat de titel net onder de navigatie staat. */
+  padding: 7rem 2rem 2rem;
   box-sizing: border-box;
   min-height: 100vh;
-  /* Flexbox: zet de inhoud horizontaal en verticaal in het midden. */
+  /* Flexbox: zet de inhoud horizontaal in het midden, bovenaan het scherm. */
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   text-align: center;
 }
 
-/* De hoofdstukken komen ook boven de scène te liggen. */
+/* De hoofdstukken komen ook boven de scène te liggen,
+   in hetzelfde klassieke lettertype als de titel. */
 .chapters {
   position: relative;
   z-index: 1;
+  font-family: 'Cormorant Garamond', Georgia, serif;
 }
 
 /* Het scherm waar de bezoeker een droom kiest, ook gecentreerd boven de zee. */
@@ -140,20 +145,34 @@ body {
   font-size: 1.125rem;
 }
 
+/* De titel en de ondertitel in een klassiek lettertype met schreef. */
+.content {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+/* Grote titel: hoofdletters, veel ruimte tussen de letters, warm ivoor.
+   clamp() laat de tekst meegroeien met het scherm, maar nooit te klein of te groot. */
 .content h1 {
   margin: 0;
-  color: #ffffff;
+  color: #e9dfce;
+  font-size: clamp(1.6rem, 3.4vw, 3.5rem);
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  line-height: 1.15;
+  text-transform: uppercase;
 }
 
 .subtitle {
-  margin: 1rem 0 0;
-  color: #ffffff;
-  font-size: 1.25rem;
+  margin: 1.25rem 0 0;
+  color: #e9dfce;
+  font-size: clamp(1rem, 1.6vw, 1.4rem);
+  font-style: italic;
 }
 
 .source {
-  margin: 0.5rem 0 0;
-  color: #ffffff;
-  font-size: 0.875rem;
+  margin: 0.75rem 0 0;
+  color: #7fb3b5;
+  font-size: 1rem;
+  letter-spacing: 0.05em;
 }
 </style>
