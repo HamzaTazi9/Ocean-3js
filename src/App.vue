@@ -44,6 +44,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="sceneContainer" class="scene"></div>
+  <div class="shade"></div>
 
   <main class="content">
     <h1>Lichtjes op donker water</h1>
@@ -81,6 +82,16 @@ body {
   position: fixed;
   inset: 0;
   z-index: 0;
+}
+
+/* Een zachte donkere gloed in het midden, tussen de zee en de tekst.
+   Zo blijft de tekst goed leesbaar boven de mist, de horizon en de lichtjes. */
+.shade {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(2, 10, 20, 0.55) 0%, transparent 70%);
 }
 
 /* Alle Vue-inhoud komt boven de scène. */
