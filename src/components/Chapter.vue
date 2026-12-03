@@ -49,7 +49,7 @@ const beats = computed(() => {
 
 .chapter h2 {
   margin: 0 0 1rem;
-  color: #ffffff;
+  color: #e9dfce;
 }
 
 /* De beats staan onder elkaar met ruimte ertussen. */
@@ -62,7 +62,7 @@ const beats = computed(() => {
 
 .chapter-source {
   margin: 0.5rem 0 0;
-  color: #ffffff;
+  color: #e9dfce;
   font-size: 0.875rem;
 }
 </style>

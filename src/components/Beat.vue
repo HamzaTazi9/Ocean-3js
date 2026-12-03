@@ -38,7 +38,7 @@ onBeforeUnmount(() => {
 .beat {
   max-width: 28ch;
   margin: 0;
-  color: #ffffff;
+  color: #e9dfce;
   font-size: clamp(1.25rem, 4vw, 1.75rem);
   line-height: 1.4;
   /* Begint onzichtbaar en iets lager. */
