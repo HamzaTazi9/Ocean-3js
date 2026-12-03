@@ -1,7 +1,7 @@
 import { Group, Mesh, MeshBasicNodeMaterial, PlaneGeometry } from 'three/webgpu'
 import { color, float, smoothstep, uniform, uv } from 'three/tsl'
 
-const MIST_COLOR = '#5E7A86' // koel blauwgrijs, net lichter dan het water in de verte
+const MIST_COLOR = '#DCE6EA' // bijna wit met een zweem blauw, zoals de mist op het storyboard
 const HAZE_COLOR = '#5E8A8E' // melkachtig teal, zoals het water bij de horizon op het storyboard
 const HAZE_OPACITY = 0.8// dikte van de mist op het water, helemaal bij de horizon
 const MOBILE_STRENGTH = 0.6 // op gsm minder mist, zoals AGENTS.md vraagt
@@ -19,10 +19,10 @@ export default class Mist {
     this.strength = uniform(1)
 
     // De verre laag ligt net voor het silhouet van Ceuta (op 98), zodat de mist erover ligt.
-    // Niet te dik, zodat de gloed warm oranje blijft en de stad donker.
-    this.addLayer({ distance: 90, height: 16, opacity: 0.35 })
-    // De dichte laag ligt dichterbij en is lichter, zodat de lichtjes naar achteren vervagen.
-    this.addLayer({ distance: 55, height: 6, opacity: 0.25 })
+    // Wit en heel licht, zodat de oranje zonsondergang erachter oranje blijft.
+    this.addLayer({ distance: 90, height: 16, opacity: 0.2 })
+    // De dichte laag ligt dichterbij en is nog lichter, zodat de lichtjes naar achteren vervagen.
+    this.addLayer({ distance: 55, height: 6, opacity: 0.15 })
     // Mist die plat boven het water ligt en naar de horizon toe dikker wordt.
     this.addGroundHaze()
   }

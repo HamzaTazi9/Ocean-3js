@@ -6,9 +6,10 @@ import {
   Shape,
   ShapeGeometry,
 } from 'three/webgpu'
-import { color, float, uv } from 'three/tsl'
+import { color, float, mix, uv } from 'three/tsl'
 
 const GLOW_COLOR = '#C66B35' // Moroccan Ember: de warme gloed aan de horizon
+const HOT_COLOR = '#F2A25A' // lichter oranje: het hete midden van de zon, vlak bij de horizon
 const SILHOUETTE_COLOR = '#0A131B' // net iets donkerder dan de lucht
 const DISTANCE = 98 // hoe ver weg de horizon ligt (het water stopt op 100)
 
@@ -27,16 +28,19 @@ export default class Horizon {
   }
 
   createGlow() {
-    // Een breed vlak achter de stad. Onderaan de volle oranje kleur,
-    // naar boven toe steeds doorzichtiger, zodat de gloed zacht in de lucht overloopt.
-    this.glowGeometry = new PlaneGeometry(500, 14)
+    // Een breed vlak achter de stad: de zonsondergang als smalle oranje band vlak boven de horizon.
+    // Onderaan (op de waterlijn) de volle oranje kleur, naar boven toe snel doorzichtiger.
+    this.glowGeometry = new PlaneGeometry(500, 10)
     this.glowMaterial = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
-    this.glowMaterial.colorNode = color(GLOW_COLOR)
     // TSL: uv().y is 0 onderaan en 1 bovenaan het vlak.
-    this.glowMaterial.opacityNode = float(1).sub(uv().y).pow(4).mul(0.85)
+    const fromHorizon = float(1).sub(uv().y)
+    // De zon is vlak bij de horizon het heetst: daar mengen we een beetje naar lichter oranje.
+    const hotCenter = fromHorizon.pow(10).mul(0.6)
+    this.glowMaterial.colorNode = mix(color(GLOW_COLOR), color(HOT_COLOR), hotCenter)
+    this.glowMaterial.opacityNode = fromHorizon.pow(1.8)
 
     const glow = new Mesh(this.glowGeometry, this.glowMaterial)
-    glow.position.set(0, 5, -DISTANCE - 1) // onderkant net onder de waterlijn
+    glow.position.set(0, 4.8, -DISTANCE - 1) // onderkant precies op de waterlijn
     this.group.add(glow)
   }
 
