@@ -55,8 +55,9 @@ export default class Sea {
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
 
-    // Op gsm ook minder mist.
+    // Op gsm ook minder mist en minder lichtjes.
     this.mist.setMobile(isMobile)
+    this.lights.setMobile(isMobile)
 
     // Op gsm minder pixels tekenen, zodat het vlot blijft lopen.
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2))
