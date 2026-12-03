@@ -43,5 +43,18 @@ body {
   position: relative;
   z-index: 1;
   padding: 2rem;
+  box-sizing: border-box;
+  min-height: 100vh;
+  /* Flexbox: zet de inhoud horizontaal en verticaal in het midden. */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.content h1 {
+  margin: 0;
+  color: #ffffff;
 }
 </style>
