@@ -20,9 +20,9 @@ export default class Mist {
 
     // De verre laag ligt net voor het silhouet van Ceuta (op 98), zodat de mist erover ligt.
     // Wit en heel licht, zodat de oranje zonsondergang erachter oranje blijft.
-    this.addLayer({ distance: 90, height: 16, opacity: 0.12 })
+    this.addLayer({ distance: 90, height: 16, opacity: 0.2 })
     // De dichte laag ligt dichterbij en is nog lichter, zodat de lichtjes naar achteren vervagen.
-    this.addLayer({ distance: 55, height: 6, opacity: 0.12 })
+    this.addLayer({ distance: 55, height: 6, opacity: 0.15 })
     // Mist die plat boven het water ligt en naar de horizon toe dikker wordt.
     this.addGroundHaze()
   }
