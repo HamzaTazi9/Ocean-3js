@@ -1,5 +1,5 @@
 import { Color, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu'
-import Horizon from './Horizon.js'
+import Backdrop from './Backdrop.js'
 import Lights from './Lights.js'
 import Mist from './Mist.js'
 import Water from './Water.js'
@@ -21,8 +21,8 @@ export default class Sea {
     // Een klein beetje omhoog kijken, zodat de horizon onder de titel ligt.
     this.camera.rotation.x = 0.1
 
-    this.horizon = new Horizon()
-    this.scene.add(this.horizon.group)
+    this.backdrop = new Backdrop()
+    this.scene.add(this.backdrop.mesh)
 
     this.water = new Water()
     this.scene.add(this.water.mesh)
@@ -71,7 +71,7 @@ export default class Sea {
   dispose() {
     this.renderer.setAnimationLoop(null)
     window.removeEventListener('resize', this.onResize)
-    this.horizon.dispose()
+    this.backdrop.dispose()
     this.water.dispose()
     this.lights.dispose()
     this.mist.dispose()
