@@ -36,6 +36,10 @@ const SEGMENTS_DESKTOP = [480, 320] // veel hoekpunten (breedte, diepte), zodat 
 const SEGMENTS_MOBILE = [240, 160] // op gsm minder, zodat het vlot blijft
 const MOBILE_WIDTH = 768
 
+// Wie in zijn instellingen "minder beweging" heeft gekozen, krijgt een bijna stille zee.
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const MOTION_SPEED = reducedMotion ? 0.1 : 1
+
 // De golven: richting, golflengte (in meter), hoogte en snelheid.
 // Veel kleine, korte golven uit verschillende richtingen door elkaar, zodat het patroon
 // onregelmatig blijft en je geen lange, parallelle lijnen ziet. Laag en traag: een rustige zee.
@@ -67,7 +71,7 @@ const wavePhase = (wave, x, z) => {
   const [dirX, dirZ] = wave.direction
   const size = Math.hypot(dirX, dirZ)
   const frequency = (2 * Math.PI) / wave.length
-  return x.mul(dirX / size).add(z.mul(dirZ / size)).mul(frequency).sub(time.mul(wave.speed))
+  return x.mul(dirX / size).add(z.mul(dirZ / size)).mul(frequency).sub(time.mul(wave.speed * MOTION_SPEED))
 }
 
 // TSL-functie: hoe hoog is het water op plek (x, z), op dit moment?
