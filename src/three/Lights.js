@@ -7,6 +7,8 @@ import {
   PlaneGeometry,
 } from 'three/webgpu'
 import {
+  abs,
+  exp,
   float,
   fract,
   instanceIndex,
@@ -16,6 +18,7 @@ import {
   smoothstep,
   time,
   uv,
+  vec2,
   vec3,
 } from 'three/tsl'
 import { waveHeight } from './Water.js'
@@ -32,6 +35,13 @@ const DREAM_COLORS = {
 const MAX_LIGHTS = 500 // voorbeeldlichtjes op desktop, later komen ze van de bezoekers
 const MOBILE_LIGHTS = 200 // op gsm tekenen we er minder, zodat het vlot blijft
 const LIGHT_SIZE = 0.65 // grootte van het vlakje; bepaalt ook hoe ver de gloed om het lichtje reikt
+const REFLECTION_WIDTH = 1.4 // breedte van het stukje water onder elk lichtje
+const REFLECTION_LENGTH = 3.2 // lengte: de weerspiegeling loopt naar de camera toe
+const REFLECTION_BEHIND = 0.15 // welk deel van het stukje achter het lichtje ligt
+
+// Wie in zijn instellingen "minder beweging" heeft gekozen, krijgt bijna stille weerspiegelingen.
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const MOTION_SPEED = reducedMotion ? 0.1 : 1
 
 // Alle lichtjes samen, getekend in één InstancedMesh:
 // één vorm en één materiaal, maar veel kopieën met elk een eigen plek en kleur.
@@ -65,12 +75,66 @@ export default class Lights {
 
     this.mesh = new InstancedMesh(this.geometry, this.material, MAX_LIGHTS)
     this.placeSampleLights()
+    this.createReflections()
+  }
+
+  // Onder elk lichtje een plat stukje water dat mee golft. Daarop tekenen we
+  // de weerspiegeling (een streep licht naar de camera toe) en zachte kringen in het water.
+  // Ook dit is één InstancedMesh, met dezelfde plekken en kleuren als de lichtjes.
+  createReflections() {
+    // Een plat vlakje met genoeg hoekpunten om de golven te volgen.
+    this.reflectionGeometry = new PlaneGeometry(REFLECTION_WIDTH, REFLECTION_LENGTH, 6, 16)
+    this.reflectionGeometry.rotateX(-Math.PI / 2)
+    // Naar beneden tot op het water, en naar voren zodat het grootste deel tussen lichtje en camera ligt.
+    const forward = REFLECTION_LENGTH * (0.5 - REFLECTION_BEHIND)
+    this.reflectionGeometry.translate(0, -LIGHT_SIZE / 4 + 0.01, forward)
+
+    this.reflectionMaterial = new MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    })
+
+    // TSL: de plek op het vlakje in meter. `side` = opzij, `toCamera` = hoe ver richting camera.
+    // Het lichtje zelf staat op (0, 0).
+    const side = uv().x.sub(0.5).mul(REFLECTION_WIDTH)
+    const toCamera = float(1 - REFLECTION_BEHIND).sub(uv().y).mul(REFLECTION_LENGTH)
+    // De tijd die de weerspiegeling laat bewegen (trager bij "minder beweging").
+    const clock = time.mul(MOTION_SPEED)
+
+    // De weerspiegeling: een smalle streep die naar de camera toe uitdooft.
+    // De golfjes breken ze in stukjes en laten ze een beetje heen en weer wiegen.
+    const wobble = sin(toCamera.mul(6).add(clock.mul(0.8))).mul(0.05)
+    const across = exp(side.add(wobble).div(0.16).pow(2).negate())
+    const along = exp(abs(toCamera).div(toCamera.greaterThan(0).select(1.1, 0.2)).negate())
+    const broken = sin(toCamera.mul(14).sub(clock.mul(1.2)).add(side.mul(4))).mul(0.5).add(0.5).pow(2)
+    const reflection = across.mul(along).mul(broken.mul(0.65).add(0.35))
+
+    // De kringen: zachte ringen die traag van het lichtje weg bewegen en uitdoven.
+    // De golfjes van het water maken de kringen een beetje onregelmatig, zodat het geen perfecte cirkels zijn.
+    const distance = vec2(side, toCamera).length().add(sin(side.mul(9).add(clock.mul(0.7))).mul(0.03))
+    const ring = sin(distance.mul(22).sub(clock.mul(1.4))).mul(0.5).add(0.5).pow(6)
+    const ringFade = smoothstep(0.12, 0.25, distance).mul(float(1).sub(smoothstep(0.3, 0.7, distance)))
+    const ripples = ring.mul(ringFade).mul(0.08)
+
+    this.reflectionMaterial.opacityNode = reflection.mul(0.5).add(ripples)
+    // TSL: het vlakje golft mee, net als het water eronder.
+    const height = waveHeight(positionLocal.x, positionLocal.z)
+    this.reflectionMaterial.positionNode = positionLocal.add(vec3(0, height, 0))
+
+    this.reflections = new InstancedMesh(this.reflectionGeometry, this.reflectionMaterial, MAX_LIGHTS)
+    // Dezelfde plekken en kleuren als de lichtjes: we delen de gegevens, in plaats van ze te kopiëren.
+    this.reflections.instanceMatrix = this.mesh.instanceMatrix
+    this.reflections.instanceColor = this.mesh.instanceColor
+    // Als kind van de lichtjes komt het vanzelf mee in de scène.
+    this.mesh.add(this.reflections)
   }
 
   // Wordt door Sea.js aangeroepen bij het laden en als het venster van grootte verandert.
   // mesh.count bepaalt hoeveel van de lichtjes echt getekend worden.
   setMobile(isMobile) {
     this.mesh.count = isMobile ? MOBILE_LIGHTS : MAX_LIGHTS
+    this.reflections.count = this.mesh.count
   }
 
   placeSampleLights() {
@@ -93,6 +157,9 @@ export default class Lights {
     this.geometry.dispose()
     this.material.dispose()
     this.mesh.dispose()
+    this.reflectionGeometry.dispose()
+    this.reflectionMaterial.dispose()
+    this.reflections.dispose()
   }
 }
 
