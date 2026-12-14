@@ -65,6 +65,23 @@ Only commit when the student asks you to. When you do, the commit message MUST u
   - `fix(camera): correct aspect ratio on resize`
   - `chore: add vite and three dependencies`
 
+## Write every case as a user story
+Every issue, commit and pull request is written as a user story: "As a <role>, I want <goal>, so that <benefit>". Our teacher asked for this on 10 December, together with clearer, more descriptive commit messages.
+
+- Issue: put the user story in the goal field ("Wat wil ik bereiken?").
+- Commit: keep the subject line short, in English, in Conventional Commits format. Put the user story in the commit body, followed by `Refs #N` or `Fixes #N`.
+- Pull request: start the "Wat" section with the user story.
+- Example commit:
+
+```
+feat(sea): add a light for every visitor
+
+As a visitor, I want to see my own light on the sea,
+so that I feel I am part of the story.
+
+Refs #12
+```
+
 ## Step by step: commit and push every finished step
 - Work strictly step by step. One small step at a time; never add several features or a whole folder structure at once.
 - When a step is finished (it works and `npm run build` succeeds), it MUST be committed and pushed before the next step starts.
