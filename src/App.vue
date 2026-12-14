@@ -5,6 +5,10 @@ import Chapter from './components/Chapter.vue'
 import DreamPicker from './components/DreamPicker.vue'
 import Navigation from './components/Navigation.vue'
 
+// Het artikel in El País waar het dagboek van Mohamed staat.
+const EL_PAIS_URL =
+  'https://elpais.com/espana/2026-08-16/el-diario-de-mohamed-tras-15-dias-malviviendo-en-ceuta-en-busca-de-comida-y-lugar-para-dormir.html'
+
 // De hoofdstukken van het verhaal. Bron van alle drie: het dagboek van Mohamed in El País.
 const chapters = [
   {
@@ -12,18 +16,21 @@ const chapters = [
     tekst:
       'Mohamed is een jonge man uit Marokko. Hij studeerde elektrotechniek en werkte in een fabriek, maar verdiende nauwelijks genoeg om van te leven. Zijn familie had het financieel moeilijk en hij wilde hen helpen. Hij zag weinig toekomst in zijn eigen land en besloot de gevaarlijke oversteek naar Ceuta te maken. Hij hoopte in Europa een kans te krijgen om te werken en een beter leven op te bouwen. Op 30 juli 2026 bereikte hij Ceuta. Hij had zijn reis gemaakt, maar wist nog niet wat hem te wachten stond.',
     bron: 'El País',
+    url: EL_PAIS_URL,
   },
   {
     titel: 'Hoofdstuk 2 — Overleven in Ceuta',
     tekst:
       'Mohamed dacht dat zijn aankomst in Ceuta een nieuwe start zou betekenen. In werkelijkheid begon daar een dagelijkse strijd om te overleven. Hij had geen vaste slaapplaats, onvoldoende eten en nauwelijks toegang tot drinkwater. Hij sliep buiten en moest voortdurend zoeken naar een plek om te rusten en iets te eten. In El Tarajal ontmoette hij andere jonge migranten. Samen probeerden ze te overleven door hun geld te delen en elkaar te helpen. Ondanks de moeilijke omstandigheden bleef Mohamed hopen op een toekomst waarin hij kon werken en zijn familie kon ondersteunen.',
     bron: 'El País',
+    url: EL_PAIS_URL,
   },
   {
     titel: 'Hoofdstuk 3 — Een toekomst in onzekerheid',
     tekst:
       'Na vijftien dagen in Ceuta wist Mohamed nog steeds niet wat er met hem zou gebeuren. Hij leefde in onzekerheid en was bang om teruggestuurd te worden naar Marokko. Toch bleef hij geloven dat hij een kans verdiende. Hij wilde werken, bijdragen aan de samenleving en zijn familie helpen. Samen met andere migranten maakte hij spandoeken om hun situatie zichtbaar te maken. Ze wilden duidelijk maken dat ze niet alleen op zoek waren naar een beter leven, maar ook bereid waren om daarvoor te werken. Wanneer de journaliste afscheid van hem neemt, vraagt Mohamed haar om hulp. Zijn woorden tonen hoe groot zijn wanhoop is en hoe sterk zijn hoop op een toekomst blijft.',
     bron: 'El País',
+    url: EL_PAIS_URL,
   },
 ]
 
@@ -51,7 +58,15 @@ onBeforeUnmount(() => {
   <main class="content">
     <h1>Lichtjes op donker water</h1>
     <p class="subtitle">Eind juli 2026 zwommen 50.000 tot 60.000 mensen naar Ceuta.</p>
-    <p class="source">Bron: NOS</p>
+    <p class="source">
+      Bron:
+      <a
+        href="https://nos.nl/artikel/2625206-stilte-na-de-storm-in-ceuta-en-fnideq-waar-inwoners-achterblijven-met-vragen"
+        target="_blank"
+        rel="noopener noreferrer"
+        >NOS</a
+      >
+    </p>
   </main>
 
   <div id="verhaal" class="chapters">
@@ -61,6 +76,7 @@ onBeforeUnmount(() => {
       :titel="chapter.titel"
       :tekst="chapter.tekst"
       :bron="chapter.bron"
+      :url="chapter.url"
     />
   </div>
 
@@ -190,5 +206,19 @@ body {
   color: #7fb3b5;
   font-size: 1rem;
   letter-spacing: 0.05em;
+}
+
+.source a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(127, 179, 181, 0.4);
+  text-underline-offset: 0.2em;
+  padding: 0.5rem 0.25rem;
+}
+
+.source a:hover,
+.source a:focus-visible {
+  color: #e9dfce;
+  text-decoration-color: currentColor;
 }
 </style>
