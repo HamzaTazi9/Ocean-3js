@@ -54,6 +54,8 @@ export default class Sea {
 
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
+    // Op een smal scherm schuift de achtergrond, zodat Ceuta in beeld blijft.
+    this.backdrop.fitToCamera(this.camera)
 
     // Op gsm ook minder mist en minder lichtjes.
     this.mist.setMobile(isMobile)
