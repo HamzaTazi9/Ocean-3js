@@ -66,6 +66,7 @@ onBeforeUnmount(() => {
 
   <section class="dream-section">
     <h2>Waar zou jij voor vertrekken?</h2>
+    <p class="dream-subtitle">Kies één droom. Je lichtje vertrekt, het toeval beslist.</p>
     <DreamPicker @kies="gekozenDroom = $event" />
     <p v-if="gekozenDroom" class="chosen">Je koos: {{ gekozenDroom }}</p>
   </section>
@@ -134,15 +135,30 @@ body {
   text-align: center;
 }
 
+.dream-section {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  color: #e9dfce;
+}
+
 .dream-section h2 {
-  margin: 0 0 1.5rem;
-  color: #ffffff;
+  margin: 0;
+  color: #e9dfce;
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  font-weight: 400;
+}
+
+.dream-subtitle {
+  margin: 0.75rem 0 2rem;
+  color: #e9dfce;
+  font-size: clamp(1.05rem, 1.8vw, 1.35rem);
+  font-style: italic;
 }
 
 .chosen {
-  margin: 1.5rem 0 0;
-  color: #ffffff;
-  font-size: 1.125rem;
+  margin: 2rem 0 0;
+  color: #e9dfce;
+  font-size: 1.25rem;
+  font-style: italic;
 }
 
 /* De titel en de ondertitel in een klassiek lettertype met schreef. */
