@@ -8,6 +8,7 @@ const props = defineProps({
   titel: { type: String, required: true },
   tekst: { type: String, required: true },
   bron: { type: String, default: '' },
+  url: { type: String, default: '' },
 })
 
 // Knipt de tekst op zinsgrenzen (na . ! of ?) en zet telkens twee zinnen in één beat.
@@ -30,7 +31,11 @@ const beats = computed(() => {
     <div class="beats">
       <Beat v-for="(beat, index) in beats" :key="index" :tekst="beat" />
     </div>
-    <p v-if="bron" class="chapter-source">Bron: {{ bron }}</p>
+    <p v-if="bron" class="chapter-source">
+      Bron:
+      <a v-if="url" :href="url" target="_blank" rel="noopener noreferrer">{{ bron }}</a>
+      <template v-else>{{ bron }}</template>
+    </p>
   </section>
 </template>
 
@@ -64,5 +69,18 @@ const beats = computed(() => {
   margin: 0.5rem 0 0;
   color: #e9dfce;
   font-size: 0.875rem;
+}
+
+.chapter-source a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(233, 223, 206, 0.4);
+  text-underline-offset: 0.2em;
+  padding: 0.5rem 0.25rem;
+}
+
+.chapter-source a:hover,
+.chapter-source a:focus-visible {
+  text-decoration-color: currentColor;
 }
 </style>
