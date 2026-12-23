@@ -29,7 +29,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl'
-import { waveHeight } from './Water.js'
+import { distanceToSail, waveHeight } from './Water.js'
 
 // Elke droom heeft een vaste kleur.
 const DREAM_COLORS = {
@@ -46,6 +46,8 @@ const DREAM_NAMES = Object.keys(DREAM_COLORS)
 
 const MAX_LIGHTS = 500 // voorbeeldlichtjes op desktop, later komen ze van de bezoekers
 const MOBILE_LIGHTS = 200 // op gsm tekenen we er minder, zodat het vlot blijft
+const NEAREST_Z = 12 // net achter de camera: daar verdwijnt een lichtje dat je voorbijvaart
+const FARTHEST_Z = -60 // en hier, in de verte, komt er dan een nieuw bij
 const LIGHT_SIZE = 0.65 // grootte van het vlakje; bepaalt ook hoe ver de gloed om het lichtje reikt
 const REFLECTION_WIDTH = 1.4 // breedte van het stukje water onder elk lichtje
 const REFLECTION_LENGTH = 3.2 // lengte: de weerspiegeling loopt naar de camera toe
@@ -80,6 +82,9 @@ export default class Lights {
     // dus ze blijven samen in één InstancedMesh.
     this.dreamIds = new InstancedBufferAttribute(new Float32Array(MAX_LIGHTS), 1)
     this.geometry.setAttribute('dream', this.dreamIds)
+    // En per lichtje zijn plek van voor naar achter, zodat je er in de intro voorbij kunt varen.
+    this.startZ = new InstancedBufferAttribute(new Float32Array(MAX_LIGHTS), 1)
+    this.geometry.setAttribute('startZ', this.startZ)
 
     this.material = new MeshBasicNodeMaterial({
       transparent: true,
@@ -131,13 +136,23 @@ export default class Lights {
     const shape = max(core, isOwn.select(ownGlow, glow))
     this.material.opacityNode = shape.mul(isOwn.select(float(1), twinkle)).mul(strength)
     // TSL: elk lichtje gaat mee op en neer met de golf op zijn plek.
-    const height = waveHeight(positionLocal.x, positionLocal.z)
-    this.material.positionNode = positionLocal.add(vec3(0, height, 0))
+    this.material.positionNode = this.floatOnWater()
 
     this.mesh = new InstancedMesh(this.geometry, this.material, MAX_LIGHTS)
     this.placeSampleLights()
     this.createOwnLight()
     this.createReflections()
+  }
+
+  // TSL: een lichtje ligt op de golf op zijn plek. In de intro schuift het naar je toe terwijl je vaart.
+  // Lichtjes die te ver weg zouden liggen, zetten we vooraan: zo vaar je van bij het begin tussen de lichtjes.
+  floatOnWater() {
+    const startZ = attribute('startZ', 'float')
+    const z = startZ.sub(distanceToSail)
+    const isTooFar = z.lessThan(FARTHEST_Z).and(instanceIndex.notEqual(OWN_LIGHT))
+    const shift = isTooFar.select(z.add(NEAREST_Z - FARTHEST_Z), z).sub(startZ)
+    const height = waveHeight(positionLocal.x, positionLocal.z.add(shift))
+    return positionLocal.add(vec3(0, height, shift))
   }
 
   // Onder elk lichtje een plat stukje water dat mee golft. Daarop tekenen we
@@ -152,6 +167,7 @@ export default class Lights {
     this.reflectionGeometry.translate(0, -LIGHT_SIZE / 4 + 0.01, forward)
     // Dezelfde lijst met dromen als de lichtjes, zodat de weerspiegeling bij het juiste lichtje hoort.
     this.reflectionGeometry.setAttribute('dream', this.dreamIds)
+    this.reflectionGeometry.setAttribute('startZ', this.startZ)
 
     this.reflectionMaterial = new MeshBasicNodeMaterial({
       transparent: true,
@@ -190,8 +206,7 @@ export default class Lights {
       .toVarying()
     this.reflectionMaterial.opacityNode = reflection.mul(0.5).add(ripples).mul(strength)
     // TSL: het vlakje golft mee, net als het water eronder.
-    const height = waveHeight(positionLocal.x, positionLocal.z)
-    this.reflectionMaterial.positionNode = positionLocal.add(vec3(0, height, 0))
+    this.reflectionMaterial.positionNode = this.floatOnWater()
 
     this.reflections = new InstancedMesh(this.reflectionGeometry, this.reflectionMaterial, MAX_LIGHTS)
     // Dezelfde plekken en kleuren als de lichtjes: we delen de gegevens, in plaats van ze te kopiëren.
@@ -216,13 +231,14 @@ export default class Lights {
 
     // Nummer 0 slaan we over: dat is het lichtje van de bezoeker.
     for (let i = OWN_LIGHT + 1; i < MAX_LIGHTS; i++) {
-      helper.position.set(randomBetween(-18, 18), LIGHT_SIZE / 4, randomBetween(-60, 4))
+      helper.position.set(randomBetween(-18, 18), LIGHT_SIZE / 4, randomBetween(FARTHEST_Z, 4))
       helper.updateMatrix()
       this.mesh.setMatrixAt(i, helper.matrix)
 
       const dreamNumber = i % dreams.length
       this.mesh.setColorAt(i, color.set(DREAM_COLORS[dreams[dreamNumber]]))
       this.dreamIds.setX(i, dreamNumber)
+      this.startZ.setX(i, helper.position.z)
     }
   }
 

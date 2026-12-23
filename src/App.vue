@@ -49,6 +49,7 @@ const chapters = [
 const gekozenDroom = ref('')
 
 const sceneContainer = ref(null)
+const startSection = ref(null)
 let sea = null
 
 // Onthoudt de gekozen droom, laat het lichtje van de bezoeker vertrekken
@@ -60,9 +61,19 @@ function kiesDroom(droom) {
   stuurLichtje(droom)
 }
 
+// Rekent uit hoe ver de bezoeker voorbij START gescrold is en geeft dat door aan de scène.
+// 0 = helemaal bovenaan, 1 = hoofdstuk 1 begint.
+function volgScroll() {
+  sea.setScroll(window.scrollY / startSection.value.offsetHeight)
+}
+
 onMounted(async () => {
   sea = new Sea(sceneContainer.value)
   sea.start()
+  volgScroll()
+  // passive: we kijken alleen mee, zodat het scrollen zelf vlot blijft.
+  window.addEventListener('scroll', volgScroll, { passive: true })
+  window.addEventListener('resize', volgScroll)
 
   // De lichtjes van alle bezoekers. Lukt dat niet (backend uit), dan blijft de zee zoals ze is.
   const lichtjes = await haalLichtjesOp()
@@ -70,6 +81,8 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('scroll', volgScroll)
+  window.removeEventListener('resize', volgScroll)
   sea.dispose()
 })
 </script>
@@ -79,7 +92,7 @@ onBeforeUnmount(() => {
   <div class="shade"></div>
   <Navigation />
 
-  <main class="content">
+  <main ref="startSection" class="content">
     <h1>Lichtjes op donker water</h1>
     <p class="subtitle">Van Marokko naar de zee</p>
     <p class="intro">
@@ -138,7 +151,9 @@ body {
   /* Bovenaan veel ruimte, zodat de titel net onder de navigatie staat. */
   padding: 7rem 2rem 2rem;
   box-sizing: border-box;
-  min-height: 100vh;
+  /* Zo lang duurt de reis van Marokko naar de zee: 100vh = één schermhoogte scrollen.
+     Hoger = trager, lager = sneller. */
+  min-height: 150vh;
   /* Flexbox: zet de inhoud horizontaal in het midden, bovenaan het scherm. */
   display: flex;
   flex-direction: column;
