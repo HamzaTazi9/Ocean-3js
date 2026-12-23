@@ -90,7 +90,7 @@ onBeforeUnmount(() => {
     <h2>Waar zou jij voor vertrekken?</h2>
     <p class="dream-subtitle">Kies één droom. Je lichtje vertrekt, het toeval beslist.</p>
     <DreamPicker @kies="kiesDroom" />
-    <p v-if="gekozenDroom" class="chosen">Je koos: {{ gekozenDroom }}</p>
+    <p v-if="gekozenDroom" class="chosen-dream">Je koos: {{ gekozenDroom }}</p>
   </section>
 </template>
 
@@ -177,7 +177,9 @@ body {
   font-style: italic;
 }
 
-.chosen {
+/* De zin "Je koos: ...". Een eigen naam, zodat deze stijl niet ook op de gekozen knop
+   in DreamPicker.vue terechtkomt (daar heet de klasse .chosen). */
+.chosen-dream {
   margin: 2rem 0 0;
   color: #e9dfce;
   font-size: 1.25rem;
