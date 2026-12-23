@@ -47,7 +47,9 @@ function kies(naam) {
   flex-wrap: wrap;
   justify-content: center;
   align-items: flex-start;
-  gap: 0.9rem;
+  /* Eerst de ruimte tussen de rijen, dan tussen de knoppen naast elkaar. Op gsm staan er twee rijen:
+     daar moet het woordje "gekozen" tussen passen. */
+  gap: 1.9rem 0.9rem;
   /* Ruimte onder de knoppen voor het woordje "gekozen". */
   padding-bottom: 1.6rem;
   max-width: 40rem;
