@@ -8,7 +8,11 @@ import Water from './Water.js'
 const SKY_COLOR = '#101D2B' // dezelfde kleur als het water in de verte
 const MOBILE_WIDTH = 768
 const CEUTA_X = 70 // waar de stad ligt op de achtergrondfoto, gemeten vanaf het midden van de foto
+const SCROLL_SMOOTHNESS = 3 // hoe snel het beeld het scrollen volgt: lager = trager en rustiger
 const MAX_FRAME_SECONDS = 0.1 // na een pauze (ander tabblad) springt het lichtje zo niet vooruit
+
+// Wie in zijn instellingen "minder beweging" heeft gekozen, ziet geen glijdende camera.
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // Beheert de Three.js-scène: scène, camera, renderer en de animatielus.
 // Deze klasse weet niets van Vue, zodat de scène los staat van de componenten.
@@ -42,6 +46,8 @@ export default class Sea {
 
     this.renderer = new WebGPURenderer({ antialias: true })
     this.previousTime = 0 // wanneer het vorige beeld getekend werd
+    this.introTarget = null // hoe ver de bezoeker gescrold is (0 = Marokko, 1 = de zee)
+    this.introProgress = 0 // hoe ver het beeld nu is; dat volgt het scrollen rustig
 
     // Zo blijft "this" naar deze klasse wijzen als de browser de functie oproept.
     this.onResize = this.onResize.bind(this)
@@ -51,9 +57,6 @@ export default class Sea {
   start() {
     this.container.appendChild(this.renderer.domElement)
     this.onResize()
-    // Tijdelijk om te testen: ?intro=0 toont Marokko, ?intro=0.5 het halve stuk. Zonder staat het op 1.
-    const test = new URLSearchParams(window.location.search).get('intro')
-    this.setIntroProgress(test === null || Number.isNaN(Number(test)) ? 1 : Number(test))
     window.addEventListener('resize', this.onResize)
     this.renderer.setAnimationLoop(this.render)
   }
@@ -89,6 +92,30 @@ export default class Sea {
     return (backdrop.x + CEUTA_X) * part
   }
 
+  // Wordt door App.vue aangeroepen bij het scrollen: 0 = START, 1 = hoofdstuk 1 begint.
+  setScroll(amount) {
+    const isFirstTime = this.introTarget === null
+    const scrolled = Math.min(1, Math.max(0, amount))
+    // Zacht vertrekken en zacht aankomen. Bij "minder beweging" wisselt het beeld in één keer, halverwege.
+    this.introTarget = reducedMotion ? Math.round(scrolled) : scrolled * scrolled * (3 - 2 * scrolled)
+    // Bij het laden staat het beeld meteen goed, ook als je halverwege de pagina herlaadt.
+    if (isFirstTime || reducedMotion) this.moveIntro(this.introTarget)
+  }
+
+  // Wordt bij elk beeld aangeroepen en legt telkens een deel van de resterende weg af.
+  // Zo schokt het beeld niet bij elke draai van het muiswiel.
+  followScroll(seconds) {
+    if (this.introTarget === null || this.introProgress === this.introTarget) return
+    const rest = this.introTarget - this.introProgress
+    const isAlmostThere = Math.abs(rest) < 0.0005
+    this.moveIntro(isAlmostThere ? this.introTarget : this.introProgress + rest * (1 - Math.exp(-SCROLL_SMOOTHNESS * seconds)))
+  }
+
+  moveIntro(progress) {
+    this.introProgress = progress
+    this.setIntroProgress(progress)
+  }
+
   // 0 = Marokko, 1 = de homepagina. De oude achtergrond komt aan het eind zacht terug.
   setIntroProgress(progress) {
     this.intro.setProgress(progress)
@@ -110,6 +137,7 @@ export default class Sea {
   render(now) {
     const seconds = Math.min((now - this.previousTime) / 1000, MAX_FRAME_SECONDS)
     this.previousTime = now
+    this.followScroll(seconds)
     this.lights.update(seconds)
     this.renderer.render(this.scene, this.camera)
   }
