@@ -29,11 +29,12 @@ const SUN_GLINT = '#F2A65A' // de amberkleurige schittering van de zon op de gol
 // Waar de zon staat: laag boven de horizon, iets naar rechts (richting Ceuta).
 const SUN_DIRECTION = [0.3, 0.06, -1]
 
-const CAMERA_Z = 10 // waar de camera staat (zie Sea.js)
+const CAMERA_Z = 10 // waar de camera op het water staat (AT_SEA in CameraPath.js)
+const FRONT_Z = 26 // waar de zee vooraan begint: net achter het beginpunt van de camera
 const WIDTH = 240 // breedte van de zee
-const DEPTH = 110 // van net achter de camera (z = 10) tot de horizon (z = -100)
-const SEGMENTS_DESKTOP = [480, 320] // veel hoekpunten (breedte, diepte), zodat je de kleine golven echt ziet
-const SEGMENTS_MOBILE = [240, 160] // op gsm minder, zodat het vlot blijft
+const DEPTH = 126 // van vooraan (z = 26) tot de horizon (z = -100)
+const SEGMENTS_DESKTOP = [480, 366] // veel hoekpunten (breedte, diepte), zodat je de kleine golven echt ziet
+const SEGMENTS_MOBILE = [240, 183] // op gsm minder, zodat het vlot blijft
 const MOBILE_WIDTH = 768
 
 // Wie in zijn instellingen "minder beweging" heeft gekozen, krijgt een bijna stille zee.
@@ -63,7 +64,8 @@ const RIPPLES = [
   { direction: [-0.2, -1], length: 0.34, height: 0.0025, speed: 0.9 },
 ]
 
-// Hoe ver ligt plek (x, z) van de camera?
+// Hoe ver ligt plek (x, z) van de camera op het water?
+// Dit is een vaste plek, zodat de golven niet veranderen als de camera beweegt.
 const distanceToCamera = (x, z) => vec2(x, z.sub(CAMERA_Z)).length()
 
 // Hoe ver een golf al is opgeschoven op plek (x, z).
@@ -111,7 +113,7 @@ export default class Water {
     // Een vlak staat standaard rechtop: we leggen het plat, zoals een zee,
     // en schuiven het zo dat het van de camera tot aan de horizon loopt.
     this.geometry.rotateX(-Math.PI / 2)
-    this.geometry.translate(0, 0, CAMERA_Z - DEPTH / 2)
+    this.geometry.translate(0, 0, FRONT_Z - DEPTH / 2)
 
     this.material = new MeshBasicNodeMaterial()
     this.material.positionNode = this.createWaves()
@@ -142,7 +144,8 @@ export default class Water {
   createWaterColor() {
     const x = this.surface.x
     const z = this.surface.z
-    const distance = distanceToCamera(x, z)
+    // De echte afstand tot de camera, ook terwijl die beweegt.
+    const distance = vec2(x, z).sub(cameraPosition.xz).length()
 
     // 1. De richting van het oppervlak: de grote golven plus de kleine golfjes.
     //    Ver weg laten we de kleine golfjes weg, anders gaan ze flikkeren.
