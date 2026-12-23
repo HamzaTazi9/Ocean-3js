@@ -10,28 +10,38 @@ import { haalLichtjesOp, stuurLichtje } from './api.js'
 const EL_PAIS_URL =
   'https://elpais.com/espana/2026-08-16/el-diario-de-mohamed-tras-15-dias-malviviendo-en-ceuta-en-busca-de-comida-y-lugar-para-dormir.html'
 
-// De hoofdstukken van het verhaal. Bron van alle drie: het dagboek van Mohamed in El País.
+// Het artikel van NOS met de cijfers over de oversteek.
+const NOS_URL =
+  'https://nos.nl/artikel/2625206-stilte-na-de-storm-in-ceuta-en-fnideq-waar-inwoners-achterblijven-met-vragen'
+
+// De vier hoofdstukken van het verhaal, in volgorde. Elk hoofdstuk noemt zijn bronnen.
 const chapters = [
   {
-    titel: 'Hoofdstuk 1 — De hoop op een beter leven',
+    titel: 'Hoofdstuk 1: Wie is Mohamed?',
     tekst:
-      'Mohamed is een jonge man uit Marokko. Hij studeerde elektrotechniek en werkte in een fabriek, maar verdiende nauwelijks genoeg om van te leven. Zijn familie had het financieel moeilijk en hij wilde hen helpen. Hij zag weinig toekomst in zijn eigen land en besloot de gevaarlijke oversteek naar Ceuta te maken. Hij hoopte in Europa een kans te krijgen om te werken en een beter leven op te bouwen. Op 30 juli 2026 bereikte hij Ceuta. Hij had zijn reis gemaakt, maar wist nog niet wat hem te wachten stond.',
-    bron: 'El País',
-    url: EL_PAIS_URL,
+      'Mohamed is 26 jaar en studeerde elektrotechniek. Zijn ouders werkten in Ceuta, tot de grens dichtging tijdens de coronapandemie. Toen verloren ze hun werk en hun inkomen. Mohamed voelt zich de laatste hoop van zijn familie.',
+    bronnen: [{ naam: 'El País', url: EL_PAIS_URL }],
   },
   {
-    titel: 'Hoofdstuk 2 — Overleven in Ceuta',
+    titel: 'Hoofdstuk 2: Zijn leven in Marokko',
     tekst:
-      'Mohamed dacht dat zijn aankomst in Ceuta een nieuwe start zou betekenen. In werkelijkheid begon daar een dagelijkse strijd om te overleven. Hij had geen vaste slaapplaats, onvoldoende eten en nauwelijks toegang tot drinkwater. Hij sliep buiten en moest voortdurend zoeken naar een plek om te rusten en iets te eten. In El Tarajal ontmoette hij andere jonge migranten. Samen probeerden ze te overleven door hun geld te delen en elkaar te helpen. Ondanks de moeilijke omstandigheden bleef Mohamed hopen op een toekomst waarin hij kon werken en zijn familie kon ondersteunen.',
-    bron: 'El País',
-    url: EL_PAIS_URL,
+      'Mohamed werkt in een fabriek in Tétouan, twaalf uur per dag en zes dagen per week. Hij verdient ongeveer 300 euro per maand. Zo ziet hij geen manier om een toekomst op te bouwen. Een jaar eerder probeerde hij al naar Spanje te gaan, maar de Marokkaanse politie stuurde hem terug.',
+    bronnen: [{ naam: 'El País', url: EL_PAIS_URL }],
   },
   {
-    titel: 'Hoofdstuk 3 — Een toekomst in onzekerheid',
+    titel: 'Hoofdstuk 3: De oversteek naar Ceuta',
     tekst:
-      'Na vijftien dagen in Ceuta wist Mohamed nog steeds niet wat er met hem zou gebeuren. Hij leefde in onzekerheid en was bang om teruggestuurd te worden naar Marokko. Toch bleef hij geloven dat hij een kans verdiende. Hij wilde werken, bijdragen aan de samenleving en zijn familie helpen. Samen met andere migranten maakte hij spandoeken om hun situatie zichtbaar te maken. Ze wilden duidelijk maken dat ze niet alleen op zoek waren naar een beter leven, maar ook bereid waren om daarvoor te werken. Wanneer de journaliste afscheid van hem neemt, vraagt Mohamed haar om hulp. Zijn woorden tonen hoe groot zijn wanhoop is en hoe sterk zijn hoop op een toekomst blijft.',
-    bron: 'El País',
-    url: EL_PAIS_URL,
+      'Op 30 juli 2026 zwemt Mohamed naar Ceuta. Hij is niet de enige. In enkele dagen bereiken 50.000 tot 60.000 mensen de stad over zee. De meesten zijn kort daarna alweer terug in Marokko. De Spaanse autoriteiten tellen 67 doden. Hoeveel mensen er in Marokkaanse wateren stierven, is niet bekend.',
+    bronnen: [
+      { naam: 'El País', url: EL_PAIS_URL },
+      { naam: 'NOS (stand op 1 augustus)', url: NOS_URL },
+    ],
+  },
+  {
+    titel: 'Hoofdstuk 4: Het leven in Ceuta',
+    tekst:
+      'Mohamed heeft de overkant bereikt, maar zijn problemen zijn niet voorbij. Hij slaapt buiten op de grond en zoekt elke dag naar eten. Met nieuwe vrienden deelt hij het weinige dat hij heeft. Om hen heen groeit de spanning, met bijna elke dag ruzie. Samen met anderen maakt hij spandoeken: ze kunnen werken en willen een kans. Na vijftien dagen weet hij nog altijd niet of hij mag blijven.',
+    bronnen: [{ naam: 'El País', url: EL_PAIS_URL }],
   },
 ]
 
@@ -71,15 +81,10 @@ onBeforeUnmount(() => {
 
   <main class="content">
     <h1>Lichtjes op donker water</h1>
-    <p class="subtitle">Eind juli 2026 zwommen 50.000 tot 60.000 mensen naar Ceuta.</p>
-    <p class="source">
-      Bron:
-      <a
-        href="https://nos.nl/artikel/2625206-stilte-na-de-storm-in-ceuta-en-fnideq-waar-inwoners-achterblijven-met-vragen"
-        target="_blank"
-        rel="noopener noreferrer"
-        >NOS</a
-      >
+    <p class="subtitle">Van Marokko naar de zee</p>
+    <p class="intro">
+      Dit verhaal begint in Marokko, in een stad vlak bij Ceuta. Scroll naar beneden en reis met
+      Mohamed mee naar de zee.
     </p>
   </main>
 
@@ -89,8 +94,7 @@ onBeforeUnmount(() => {
       :key="chapter.titel"
       :titel="chapter.titel"
       :tekst="chapter.tekst"
-      :bron="chapter.bron"
-      :url="chapter.url"
+      :bronnen="chapter.bronnen"
     />
   </div>
 
@@ -218,24 +222,11 @@ body {
   font-style: italic;
 }
 
-.source {
-  margin: 0.75rem 0 0;
-  color: #7fb3b5;
-  font-size: 1rem;
-  letter-spacing: 0.05em;
-}
-
-.source a {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: rgba(127, 179, 181, 0.4);
-  text-underline-offset: 0.2em;
-  padding: 0.5rem 0.25rem;
-}
-
-.source a:hover,
-.source a:focus-visible {
+.intro {
+  max-width: 34ch;
+  margin: 1.25rem 0 0;
   color: #e9dfce;
-  text-decoration-color: currentColor;
+  font-size: clamp(1.25rem, 4vw, 1.75rem);
+  line-height: 1.4;
 }
 </style>
