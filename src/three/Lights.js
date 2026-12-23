@@ -62,7 +62,8 @@ const TRAVEL_SECONDS = 18 // hoe lang de tocht daarna duurt
 const SPEED_UP = 0.7 // hoeveel het onderweg versnelt: 0 = altijd even snel, 1 = heel traag vertrekken
 const OWN_LIGHT_COLOR = 1.2 // hoeveel sterker de droomkleur is dan bij de andere lichtjes
 const OWN_LIGHT_CENTER = 0.35 // hoeveel wit licht er in het midden bijkomt
-const DIMMED = 0.25 // zo zwak worden de andere lichtjes als dat van de bezoeker vertrekt
+const DIMMED = 0.03 // zo zwak worden de andere lichtjes als dat van de bezoeker vertrekt: bijna doorzichtig
+const GROUP_COLOR = 1.5 // hoeveel feller de lichtjes met dezelfde droom schijnen als het lichtje vertrekt
 
 // Wie in zijn instellingen "minder beweging" heeft gekozen, krijgt bijna stille weerspiegelingen.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -115,7 +116,9 @@ export default class Lights {
     // `output` is de kleur die Three.js al berekend heeft; daar tellen we wit licht bij op.
     const whiteLight = isOwn.select(float(OWN_LIGHT_CENTER), float(0)).toVarying()
     const center = float(1).sub(smoothstep(0, 0.2, distanceToCenter))
-    const colorStrength = isOwn.select(float(OWN_LIGHT_COLOR), float(1)).toVarying()
+    const colorStrength = isOwn
+      .select(float(OWN_LIGHT_COLOR), sameDream.select(float(GROUP_COLOR), float(1)))
+      .toVarying()
     const light = output.rgb.mul(colorStrength).add(center.mul(whiteLight)).mul(output.a)
     // Alleen de kern van het eigen lichtje is ondoorzichtig. De gloed en de andere lichtjes niet.
     const solid = isOwn.select(float(1), float(0)).toVarying()
