@@ -151,7 +151,9 @@ body {
   /* Bovenaan veel ruimte, zodat de titel net onder de navigatie staat. */
   padding: 7rem 2rem 2rem;
   box-sizing: border-box;
-  min-height: 100vh;
+  /* Zo lang duurt de reis van Marokko naar de zee: 100vh = één schermhoogte scrollen.
+     Hoger = trager, lager = sneller. */
+  min-height: 150vh;
   /* Flexbox: zet de inhoud horizontaal in het midden, bovenaan het scherm. */
   display: flex;
   flex-direction: column;

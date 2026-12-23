@@ -8,7 +8,7 @@ import Water from './Water.js'
 const SKY_COLOR = '#101D2B' // dezelfde kleur als het water in de verte
 const MOBILE_WIDTH = 768
 const CEUTA_X = 70 // waar de stad ligt op de achtergrondfoto, gemeten vanaf het midden van de foto
-const SCROLL_SMOOTHNESS = 3 // hoe snel het beeld het scrollen volgt: lager = trager en rustiger
+const SCROLL_SMOOTHNESS = 2.4 // hoe snel het beeld het scrollen volgt: lager = trager en rustiger
 const MAX_FRAME_SECONDS = 0.1 // na een pauze (ander tabblad) springt het lichtje zo niet vooruit
 
 // Wie in zijn instellingen "minder beweging" heeft gekozen, ziet geen glijdende camera.
