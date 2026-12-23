@@ -1,9 +1,12 @@
 import {
   AdditiveBlending,
   Color,
+  CustomBlending,
   InstancedMesh,
   MeshBasicNodeMaterial,
   Object3D,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   PlaneGeometry,
 } from 'three/webgpu'
 import {
@@ -50,6 +53,7 @@ const OWN_LIGHT_START = { x: 0, z: 3 } // vooraan op het water, dicht bij de cam
 export const OWN_LIGHT_END_Z = -45 // zo ver drijft het; verder weg is het te klein om nog te volgen
 const ENTRANCE_SECONDS = 3 // zo lang blijft het eerst vooraan, terwijl het opgloeit
 const TRAVEL_SECONDS = 40 // hoe lang de tocht daarna duurt
+const OWN_LIGHT_COLOR = 1.2 // hoeveel sterker de droomkleur is dan bij de andere lichtjes
 const OWN_LIGHT_CENTER = 0.35 // hoeveel wit licht er in het midden bijkomt
 const DIMMED = 0.25 // zo zwak worden de andere lichtjes als dat van de bezoeker vertrekt
 
@@ -67,7 +71,12 @@ export default class Lights {
     this.material = new MeshBasicNodeMaterial({
       transparent: true,
       depthWrite: false,
-      blending: AdditiveBlending,
+      // Zelf gekozen menging: we tellen het licht op bij het water (zoals AdditiveBlending),
+      // maar met alfa bepalen we hoeveel van het water erachter verdwijnt.
+      // Alfa 0 = het water blijft helemaal zichtbaar, alfa 1 = je kijkt er niet meer door.
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcAlphaFactor,
     })
     // TSL: elk vierkantje wordt een rond lichtje met een scherpe kern
     // en een zachte gloed eromheen. 0 = midden, 1 = rand van het vlakje.
@@ -91,8 +100,15 @@ export default class Lights {
     // `output` is de kleur die Three.js al berekend heeft; daar tellen we wit licht bij op.
     const whiteLight = isOwn.select(float(OWN_LIGHT_CENTER), float(0)).toVarying()
     const center = float(1).sub(smoothstep(0, 0.2, distanceToCenter))
-    this.material.outputNode = vec4(output.rgb.add(center.mul(whiteLight)), output.a)
-    this.material.opacityNode = max(core, glow).mul(isOwn.select(float(1), twinkle)).mul(strength)
+    const colorStrength = isOwn.select(float(OWN_LIGHT_COLOR), float(1)).toVarying()
+    const light = output.rgb.mul(colorStrength).add(center.mul(whiteLight)).mul(output.a)
+    // Alleen de kern van het eigen lichtje is ondoorzichtig. De gloed en de andere lichtjes niet.
+    const solid = isOwn.select(float(1), float(0)).toVarying()
+    this.material.outputNode = vec4(light, core.mul(solid))
+    // Zijn gloed is ook voller: die dooft minder snel uit naar de rand.
+    const ownGlow = float(1).sub(distanceToCenter).max(0).pow(2)
+    const shape = max(core, isOwn.select(ownGlow, glow))
+    this.material.opacityNode = shape.mul(isOwn.select(float(1), twinkle)).mul(strength)
     // TSL: elk lichtje gaat mee op en neer met de golf op zijn plek.
     const height = waveHeight(positionLocal.x, positionLocal.z)
     this.material.positionNode = positionLocal.add(vec3(0, height, 0))
