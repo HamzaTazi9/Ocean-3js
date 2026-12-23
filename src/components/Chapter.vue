@@ -1,14 +1,13 @@
 <script setup>
 // Eén hoofdstuk van het verhaal. Wordt voor elk hoofdstuk hergebruikt.
-// De namen komen overeen met het API-contract (hoofdstukken: titel, tekst, bron).
 import { computed } from 'vue'
 import Beat from './Beat.vue'
 
 const props = defineProps({
   titel: { type: String, required: true },
   tekst: { type: String, required: true },
-  bron: { type: String, default: '' },
-  url: { type: String, default: '' },
+  // Een lijst van bronnen, elk met een naam en een url: { naam, url }.
+  bronnen: { type: Array, default: () => [] },
 })
 
 // Knipt de tekst op zinsgrenzen (na . ! of ?) en zet telkens twee zinnen in één beat.
@@ -31,10 +30,12 @@ const beats = computed(() => {
     <div class="beats">
       <Beat v-for="(beat, index) in beats" :key="index" :tekst="beat" />
     </div>
-    <p v-if="bron" class="chapter-source">
-      Bron:
-      <a v-if="url" :href="url" target="_blank" rel="noopener noreferrer">{{ bron }}</a>
-      <template v-else>{{ bron }}</template>
+    <p v-if="bronnen.length" class="chapter-source">
+      {{ bronnen.length > 1 ? 'Bronnen:' : 'Bron:' }}
+      <template v-for="(bron, index) in bronnen" :key="bron.url">
+        <span v-if="index > 0"> en </span>
+        <a :href="bron.url" target="_blank" rel="noopener noreferrer">{{ bron.naam }}</a>
+      </template>
     </p>
   </section>
 </template>
