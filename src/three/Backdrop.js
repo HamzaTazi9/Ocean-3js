@@ -5,7 +5,7 @@ import {
   SRGBColorSpace,
   TextureLoader,
 } from 'three/webgpu'
-import { texture } from 'three/tsl'
+import { texture, uniform } from 'three/tsl'
 
 const IMAGE_URL = '/images/achtergrond.webp'
 const IMAGE_RATIO = 1778 / 1002 // breedte gedeeld door hoogte van de afbeelding
@@ -24,13 +24,20 @@ export default class Backdrop {
     this.geometry = new PlaneGeometry(HEIGHT * IMAGE_RATIO, HEIGHT)
     this.material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
     // TSL: de kleur en de doorzichtigheid komen rechtstreeks uit de afbeelding.
+    // fade is een knop van 0 (onzichtbaar) tot 1 (zoals altijd), voor de overgang van de intro.
+    this.fade = uniform(1)
     const image = texture(this.texture)
     this.material.colorNode = image.rgb
-    this.material.opacityNode = image.a
+    this.material.opacityNode = image.a.mul(this.fade)
 
     this.mesh = new Mesh(this.geometry, this.material)
     // Het midden van het vlak (de horizon in de afbeelding) ligt op de waterlijn.
     this.mesh.position.set(0, 0, -DISTANCE)
+  }
+
+  // 0 = helemaal weg, 1 = zoals hij op de homepagina staat.
+  setFade(amount) {
+    this.fade.value = amount
   }
 
   // Wordt door Sea.js aangeroepen bij het laden en als het venster van grootte verandert.

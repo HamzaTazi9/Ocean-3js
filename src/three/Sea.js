@@ -1,5 +1,6 @@
 import { Color, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu'
 import Backdrop from './Backdrop.js'
+import Intro, { REST_PITCH, REST_POSITION } from './Intro.js'
 import Lights, { OWN_LIGHT_END_Z } from './Lights.js'
 import Mist from './Mist.js'
 import Water from './Water.js'
@@ -19,12 +20,16 @@ export default class Sea {
     this.scene.background = new Color(SKY_COLOR)
 
     this.camera = new PerspectiveCamera(60, 1, 0.1, 1000)
-    this.camera.position.set(0, 2, 10)
+    this.camera.position.set(...REST_POSITION)
     // Een klein beetje omhoog kijken, zodat de horizon onder de titel ligt.
-    this.camera.rotation.x = 0.1
+    this.camera.rotation.x = REST_PITCH
 
     this.backdrop = new Backdrop()
     this.scene.add(this.backdrop.mesh)
+
+    // De intro (Marokko in lagen). Op de homepagina zie je er niets van.
+    this.intro = new Intro(this.camera)
+    this.scene.add(this.intro.group)
 
     this.water = new Water()
     this.scene.add(this.water.mesh)
@@ -46,6 +51,9 @@ export default class Sea {
   start() {
     this.container.appendChild(this.renderer.domElement)
     this.onResize()
+    // Tijdelijk om te testen: ?intro=0 toont Marokko, ?intro=0.5 het halve stuk. Zonder staat het op 1.
+    const test = new URLSearchParams(window.location.search).get('intro')
+    this.setIntroProgress(test === null || Number.isNaN(Number(test)) ? 1 : Number(test))
     window.addEventListener('resize', this.onResize)
     this.renderer.setAnimationLoop(this.render)
   }
@@ -59,6 +67,7 @@ export default class Sea {
     this.camera.updateProjectionMatrix()
     // Op een smal scherm schuift de achtergrond, zodat Ceuta in beeld blijft.
     this.backdrop.fitToCamera(this.camera)
+    this.intro.fit()
     this.lights.setDestination(this.findCeutaX())
 
     // Op gsm ook minder mist en minder lichtjes.
@@ -78,6 +87,13 @@ export default class Sea {
     const cameraZ = this.camera.position.z
     const part = (cameraZ - OWN_LIGHT_END_Z) / (cameraZ - backdrop.z)
     return (backdrop.x + CEUTA_X) * part
+  }
+
+  // 0 = Marokko, 1 = de homepagina. De oude achtergrond komt aan het eind zacht terug.
+  setIntroProgress(progress) {
+    this.intro.setProgress(progress)
+    this.backdrop.setFade(this.intro.backdropFade)
+    this.backdrop.mesh.visible = this.intro.backdropFade > 0
   }
 
   // Laat het lichtje van de bezoeker vertrekken, in de kleur van de gekozen droom.
@@ -102,6 +118,7 @@ export default class Sea {
     this.renderer.setAnimationLoop(null)
     window.removeEventListener('resize', this.onResize)
     this.backdrop.dispose()
+    this.intro.dispose()
     this.water.dispose()
     this.lights.dispose()
     this.mist.dispose()
