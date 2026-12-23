@@ -64,6 +64,7 @@ const OWN_LIGHT_COLOR = 1.2 // hoeveel sterker de droomkleur is dan bij de ander
 const OWN_LIGHT_CENTER = 0.35 // hoeveel wit licht er in het midden bijkomt
 const DIMMED = 0.03 // zo zwak worden de andere lichtjes als dat van de bezoeker vertrekt: bijna doorzichtig
 const GROUP_COLOR = 1.5 // hoeveel feller de lichtjes met dezelfde droom schijnen als het lichtje vertrekt
+const RETURN_START = 0.3 // pas na dit deel van de tocht (0 tot 1) komen de andere lichtjes terug
 
 // Wie in zijn instellingen "minder beweging" heeft gekozen, krijgt bijna stille weerspiegelingen.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -106,6 +107,8 @@ export default class Lights {
     // TSL: het lichtje van de bezoeker blinkt niet, maar schijnt altijd op volle kracht.
     // De andere lichtjes kunnen we samen zwakker maken met één getal (een uniform).
     this.othersStrength = uniform(1)
+    // TSL: hoeveel feller de lichtjes van de gekozen droom schijnen. Dit zakt weer naar 1 (normaal).
+    this.groupStrength = uniform(1)
     // TSL: het nummer van de gekozen droom (-1 = nog niets gekozen). Lichtjes met dezelfde droom
     // horen bij de groep van de bezoeker: die dimmen niet mee met de andere lichtjes.
     this.chosenDream = uniform(-1)
@@ -117,7 +120,7 @@ export default class Lights {
     const whiteLight = isOwn.select(float(OWN_LIGHT_CENTER), float(0)).toVarying()
     const center = float(1).sub(smoothstep(0, 0.2, distanceToCenter))
     const colorStrength = isOwn
-      .select(float(OWN_LIGHT_COLOR), sameDream.select(float(GROUP_COLOR), float(1)))
+      .select(float(OWN_LIGHT_COLOR), sameDream.select(this.groupStrength, float(1)))
       .toVarying()
     const light = output.rgb.mul(colorStrength).add(center.mul(whiteLight)).mul(output.a)
     // Alleen de kern van het eigen lichtje is ondoorzichtig. De gloed en de andere lichtjes niet.
@@ -267,6 +270,7 @@ export default class Lights {
     this.mesh.setColorAt(OWN_LIGHT, this.ownColor.set(DREAM_COLORS[droom]))
     this.mesh.instanceColor.needsUpdate = true
     this.chosenDream.value = DREAM_NAMES.indexOf(droom) // de lichtjes van deze droom blijven helder
+    this.groupStrength.value = GROUP_COLOR // en schijnen meteen feller
     this.elapsed = 0
     this.isTravelling = true // vanaf nu beweegt update() het lichtje
   }
@@ -308,11 +312,20 @@ export default class Lights {
     this.placeOwnLight()
   }
 
-  // De andere lichtjes worden zwak bij het vertrek en komen tijdens de tocht langzaam terug.
+  // De andere lichtjes worden zwak bij het vertrek. Pas als het lichtje een eind op weg is,
+  // komen ze rustig terug, en de lichtjes van de gekozen droom zakken mee terug naar normaal.
   dimOthers(travelled, seconds) {
-    const target = mix(DIMMED, 1, travelled)
+    // `back` loopt van 0 tot 1 vanaf RETURN_START; het zachte begin en einde maken het rustig.
+    const back = Math.min(1, Math.max(0, (travelled - RETURN_START) / (1 - RETURN_START)))
+    const soft = back * back * (3 - 2 * back)
     const step = Math.min(1, seconds * 2) // elk beeld een klein stukje dichter bij het doel
-    this.othersStrength.value = mix(this.othersStrength.value, target, step)
+    this.othersStrength.value = mix(this.othersStrength.value, mix(DIMMED, 1, soft), step)
+    this.groupStrength.value = mix(this.groupStrength.value, mix(GROUP_COLOR, 1, soft), step)
+    // Aan het einde zetten we alles precies op normaal, zodat er niets halfdonker blijft.
+    if (travelled >= 1) {
+      this.othersStrength.value = 1
+      this.groupStrength.value = 1
+    }
   }
 
   dispose() {
