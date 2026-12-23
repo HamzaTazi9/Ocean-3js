@@ -4,6 +4,7 @@ import Sea from './three/Sea.js'
 import Chapter from './components/Chapter.vue'
 import DreamPicker from './components/DreamPicker.vue'
 import Navigation from './components/Navigation.vue'
+import { stuurLichtje } from './api.js'
 
 // Het artikel in El País waar het dagboek van Mohamed staat.
 const EL_PAIS_URL =
@@ -40,10 +41,13 @@ const gekozenDroom = ref('')
 const sceneContainer = ref(null)
 let sea = null
 
-// Onthoudt de gekozen droom en laat het lichtje van de bezoeker vertrekken.
+// Onthoudt de gekozen droom, laat het lichtje van de bezoeker vertrekken
+// en stuurt de droom naar de backend. We wachten niet op het antwoord:
+// het lichtje vertrekt ook als de backend traag is of uit staat.
 function kiesDroom(droom) {
   gekozenDroom.value = droom
   sea.launchLight(droom)
+  stuurLichtje(droom)
 }
 
 onMounted(() => {
