@@ -96,8 +96,8 @@ export default class Sea {
   setScroll(amount) {
     const isFirstTime = this.introTarget === null
     const scrolled = Math.min(1, Math.max(0, amount))
-    // Zacht vertrekken en zacht aankomen. Bij "minder beweging" wisselt het beeld in één keer, halverwege.
-    this.introTarget = reducedMotion ? Math.round(scrolled) : scrolled * scrolled * (3 - 2 * scrolled)
+    // Bij "minder beweging" wisselt het beeld in één keer, halverwege.
+    this.introTarget = reducedMotion ? Math.round(scrolled) : scrolled
     // Bij het laden staat het beeld meteen goed, ook als je halverwege de pagina herlaadt.
     if (isFirstTime || reducedMotion) this.moveIntro(this.introTarget)
   }
