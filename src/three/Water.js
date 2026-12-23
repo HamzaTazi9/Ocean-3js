@@ -14,6 +14,7 @@ import {
   sin,
   smoothstep,
   time,
+  uniform,
   vec2,
   vec3,
 } from 'three/tsl'
@@ -63,6 +64,10 @@ const RIPPLES = [
   { direction: [-0.2, -1], length: 0.34, height: 0.0025, speed: 0.9 },
 ]
 
+// Hoeveel meter je nog moet varen tot de homepagina (0 = je bent er). Intro.js verandert dit getal.
+// Het vlak van het water blijft liggen, maar de golven schuiven eronder door: zo vaar je vooruit.
+export const distanceToSail = uniform(0)
+
 // Hoe ver ligt plek (x, z) van de camera?
 const distanceToCamera = (x, z) => vec2(x, z.sub(CAMERA_Z)).length()
 
@@ -71,7 +76,7 @@ const wavePhase = (wave, x, z) => {
   const [dirX, dirZ] = wave.direction
   const size = Math.hypot(dirX, dirZ)
   const frequency = (2 * Math.PI) / wave.length
-  return x.mul(dirX / size).add(z.mul(dirZ / size)).mul(frequency).sub(time.mul(wave.speed * MOTION_SPEED))
+  return x.mul(dirX / size).add(z.add(distanceToSail).mul(dirZ / size)).mul(frequency).sub(time.mul(wave.speed * MOTION_SPEED))
 }
 
 // TSL-functie: hoe hoog is het water op plek (x, z), op dit moment?
