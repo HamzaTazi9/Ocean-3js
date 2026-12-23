@@ -66,6 +66,11 @@ export default class Sea {
     this.renderer.setSize(width, height)
   }
 
+  // Laat het lichtje van de bezoeker vertrekken, in de kleur van de gekozen droom.
+  launchLight(droom) {
+    this.lights.launch(droom)
+  }
+
   render() {
     this.renderer.render(this.scene, this.camera)
   }

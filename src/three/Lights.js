@@ -39,6 +39,11 @@ const REFLECTION_WIDTH = 1.4 // breedte van het stukje water onder elk lichtje
 const REFLECTION_LENGTH = 3.2 // lengte: de weerspiegeling loopt naar de camera toe
 const REFLECTION_BEHIND = 0.15 // welk deel van het stukje achter het lichtje ligt
 
+// Het lichtje van de bezoeker is kopie nummer 0 in de InstancedMesh.
+const OWN_LIGHT = 0
+const OWN_LIGHT_SCALE = 1.6 // iets groter dan de andere, zodat je het kunt volgen
+const OWN_LIGHT_START = { x: 0, z: 3 } // vooraan op het water, dicht bij de camera
+
 // Wie in zijn instellingen "minder beweging" heeft gekozen, krijgt bijna stille weerspiegelingen.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const MOTION_SPEED = reducedMotion ? 0.1 : 1
@@ -75,6 +80,7 @@ export default class Lights {
 
     this.mesh = new InstancedMesh(this.geometry, this.material, MAX_LIGHTS)
     this.placeSampleLights()
+    this.createOwnLight()
     this.createReflections()
   }
 
@@ -143,7 +149,8 @@ export default class Lights {
     const helper = new Object3D()
     const color = new Color()
 
-    for (let i = 0; i < MAX_LIGHTS; i++) {
+    // Nummer 0 slaan we over: dat is het lichtje van de bezoeker.
+    for (let i = OWN_LIGHT + 1; i < MAX_LIGHTS; i++) {
       helper.position.set(randomBetween(-18, 18), LIGHT_SIZE / 4, randomBetween(-60, 4))
       helper.updateMatrix()
       this.mesh.setMatrixAt(i, helper.matrix)
@@ -151,6 +158,36 @@ export default class Lights {
       const dream = dreams[i % dreams.length]
       this.mesh.setColorAt(i, color.set(DREAM_COLORS[dream]))
     }
+  }
+
+  // Het lichtje van de bezoeker. Het bestaat al, maar met grootte 0,
+  // zodat je het pas ziet als er een droom gekozen is.
+  createOwnLight() {
+    this.ownLight = new Object3D()
+    this.ownColor = new Color()
+    this.ownLight.scale.setScalar(0)
+    this.placeOwnLight()
+    this.mesh.setColorAt(OWN_LIGHT, this.ownColor)
+  }
+
+  // Schrijft de plek en de grootte van het eigen lichtje in de InstancedMesh.
+  placeOwnLight() {
+    this.ownLight.updateMatrix()
+    this.mesh.setMatrixAt(OWN_LIGHT, this.ownLight.matrix)
+    // Zegt aan Three.js dat de gegevens veranderd zijn en opnieuw naar de videokaart moeten.
+    this.mesh.instanceMatrix.needsUpdate = true
+  }
+
+  // Zet het lichtje van de bezoeker vooraan op het water, in de kleur van de gekozen droom.
+  launch(droom) {
+    // Een groter lichtje moet ook iets hoger liggen, anders zakt zijn weerspiegeling onder het water.
+    const height = (LIGHT_SIZE / 4) * OWN_LIGHT_SCALE
+    this.ownLight.position.set(OWN_LIGHT_START.x, height, OWN_LIGHT_START.z)
+    this.ownLight.scale.setScalar(OWN_LIGHT_SCALE)
+    this.placeOwnLight()
+
+    this.mesh.setColorAt(OWN_LIGHT, this.ownColor.set(DREAM_COLORS[droom]))
+    this.mesh.instanceColor.needsUpdate = true
   }
 
   dispose() {

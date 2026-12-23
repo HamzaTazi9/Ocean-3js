@@ -40,6 +40,12 @@ const gekozenDroom = ref('')
 const sceneContainer = ref(null)
 let sea = null
 
+// Onthoudt de gekozen droom en laat het lichtje van de bezoeker vertrekken.
+function kiesDroom(droom) {
+  gekozenDroom.value = droom
+  sea.launchLight(droom)
+}
+
 onMounted(() => {
   sea = new Sea(sceneContainer.value)
   sea.start()
@@ -83,7 +89,7 @@ onBeforeUnmount(() => {
   <section class="dream-section">
     <h2>Waar zou jij voor vertrekken?</h2>
     <p class="dream-subtitle">Kies één droom. Je lichtje vertrekt, het toeval beslist.</p>
-    <DreamPicker @kies="gekozenDroom = $event" />
+    <DreamPicker @kies="kiesDroom" />
     <p v-if="gekozenDroom" class="chosen">Je koos: {{ gekozenDroom }}</p>
   </section>
 </template>
