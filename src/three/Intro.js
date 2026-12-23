@@ -6,7 +6,7 @@ import {
   SRGBColorSpace,
   TextureLoader,
 } from 'three/webgpu'
-import { texture } from 'three/tsl'
+import { texture, uniform } from 'three/tsl'
 
 // De camera van de homepagina. Sea.js gebruikt deze waarden ook, zodat er maar één plek is.
 export const REST_POSITION = [0, 2, 10]
@@ -15,6 +15,7 @@ export const REST_PITCH = 0.1 // een klein beetje omhoog kijken
 const START_X = -4 // waar de camera begint: links van het midden (de stad ligt links)
 const IMAGE_RATIO = 2576 / 1429 // breedte gedeeld door hoogte van elke laag
 const HORIZON = 0.565 // de horizon ligt op 56,5% van boven in elke laag (gemeten)
+const FADE_START = 0.7 // vanaf hier gaan de lagen langzaam over in de homepagina (tot 1)
 
 // Van achter naar voren. z = afstand tot de camera: hoe verder weg, hoe minder de laag schuift.
 // order bepaalt wat bovenop komt. Het water tekent daartussen, de lagen leggen zich erover.
@@ -36,6 +37,9 @@ export default class Intro {
     this.layers = [] // { mesh, config }
     this.textures = []
     this.isBuilt = false
+    // Hoe zichtbaar de lagen zijn (1 = helemaal), en hoe zichtbaar de oude achtergrond moet zijn.
+    this.layersFade = uniform(1)
+    this.backdropFade = 1
     // De camerastand waarmee de foto er precies uitziet zoals het origineel:
     // zo ver omhoog gekeken dat de horizon op 56,5% van boven valt.
     this.startPitch = Math.atan((HORIZON - 0.5) * 2 * Math.tan((camera.fov / 2) * (Math.PI / 180)))
@@ -60,7 +64,7 @@ export default class Intro {
       // TSL: kleur en doorzichtigheid komen rechtstreeks uit de afbeelding.
       const image = texture(map)
       material.colorNode = image.rgb
-      material.opacityNode = image.a
+      material.opacityNode = image.a.mul(this.layersFade)
 
       const mesh = new Mesh(this.geometry, material)
       mesh.renderOrder = config.order
@@ -100,6 +104,11 @@ export default class Intro {
 
     if (p < 1 && !this.isBuilt) this.build()
     this.group.visible = p < 1
+
+    // Het laatste stuk (FADE_START tot 1): de lagen vervagen, de oude achtergrond komt terug.
+    const t = Math.min(Math.max((p - FADE_START) / (1 - FADE_START), 0), 1)
+    this.backdropFade = t * t * (3 - 2 * t) // zacht begin en einde
+    this.layersFade.value = 1 - this.backdropFade
 
     // Zo wordt het bij p = 1 precies de homepagina-waarde, zonder afrondingsverschil.
     this.camera.position.x = START_X * (1 - p) + REST_POSITION[0] * p

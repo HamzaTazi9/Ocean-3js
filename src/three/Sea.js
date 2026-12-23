@@ -89,10 +89,11 @@ export default class Sea {
     return (backdrop.x + CEUTA_X) * part
   }
 
-  // 0 = Marokko, 1 = de homepagina. De oude achtergrond blijft verborgen zolang de intro loopt.
+  // 0 = Marokko, 1 = de homepagina. De oude achtergrond komt aan het eind zacht terug.
   setIntroProgress(progress) {
     this.intro.setProgress(progress)
-    this.backdrop.mesh.visible = progress >= 1
+    this.backdrop.setFade(this.intro.backdropFade)
+    this.backdrop.mesh.visible = this.intro.backdropFade > 0
   }
 
   // Laat het lichtje van de bezoeker vertrekken, in de kleur van de gekozen droom.
