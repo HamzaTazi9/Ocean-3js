@@ -2,6 +2,7 @@ import {
   AdditiveBlending,
   Color,
   CustomBlending,
+  InstancedBufferAttribute,
   InstancedMesh,
   MeshBasicNodeMaterial,
   Object3D,
@@ -11,6 +12,7 @@ import {
 } from 'three/webgpu'
 import {
   abs,
+  attribute,
   exp,
   float,
   fract,
@@ -37,6 +39,10 @@ const DREAM_COLORS = {
   familie: '#C97860', // Terracotta Rose
   vrijheid: '#E9DFCE', // Warm Ivory
 }
+
+// Het nummer van elke droom: thuis = 0, werk = 1, studie = 2, enzovoort.
+// Elk lichtje onthoudt dit nummer, zodat de shader weet welke lichtjes bij elkaar horen.
+const DREAM_NAMES = Object.keys(DREAM_COLORS)
 
 const MAX_LIGHTS = 500 // voorbeeldlichtjes op desktop, later komen ze van de bezoekers
 const MOBILE_LIGHTS = 200 // op gsm tekenen we er minder, zodat het vlot blijft
@@ -68,6 +74,10 @@ export default class Lights {
   constructor() {
     // Een rechtopstaand vlakje dat naar de camera kijkt, net boven het water.
     this.geometry = new PlaneGeometry(LIGHT_SIZE, LIGHT_SIZE)
+    // Per lichtje één getal: het nummer van zijn droom. Eén lijst voor alle lichtjes,
+    // dus ze blijven samen in één InstancedMesh.
+    this.dreamIds = new InstancedBufferAttribute(new Float32Array(MAX_LIGHTS), 1)
+    this.geometry.setAttribute('dream', this.dreamIds)
 
     this.material = new MeshBasicNodeMaterial({
       transparent: true,
@@ -95,8 +105,12 @@ export default class Lights {
     // TSL: het lichtje van de bezoeker blinkt niet, maar schijnt altijd op volle kracht.
     // De andere lichtjes kunnen we samen zwakker maken met één getal (een uniform).
     this.othersStrength = uniform(1)
+    // TSL: het nummer van de gekozen droom (-1 = nog niets gekozen). Lichtjes met dezelfde droom
+    // horen bij de groep van de bezoeker: die dimmen niet mee met de andere lichtjes.
+    this.chosenDream = uniform(-1)
     const isOwn = instanceIndex.equal(OWN_LIGHT)
-    const strength = isOwn.select(float(1), this.othersStrength).toVarying()
+    const sameDream = attribute('dream', 'float').equal(this.chosenDream)
+    const strength = isOwn.select(float(1), sameDream.select(float(1), this.othersStrength)).toVarying()
     // Het midden is bijna wit en naar buiten toe zie je de droomkleur, zoals bij een echte lantaarn.
     // `output` is de kleur die Three.js al berekend heeft; daar tellen we wit licht bij op.
     const whiteLight = isOwn.select(float(OWN_LIGHT_CENTER), float(0)).toVarying()
@@ -130,6 +144,8 @@ export default class Lights {
     // Naar beneden tot op het water, en naar voren zodat het grootste deel tussen lichtje en camera ligt.
     const forward = REFLECTION_LENGTH * (0.5 - REFLECTION_BEHIND)
     this.reflectionGeometry.translate(0, -LIGHT_SIZE / 4 + 0.01, forward)
+    // Dezelfde lijst met dromen als de lichtjes, zodat de weerspiegeling bij het juiste lichtje hoort.
+    this.reflectionGeometry.setAttribute('dream', this.dreamIds)
 
     this.reflectionMaterial = new MeshBasicNodeMaterial({
       transparent: true,
@@ -160,7 +176,12 @@ export default class Lights {
     const ripples = ring.mul(ringFade).mul(0.08)
 
     // Als de andere lichtjes zwakker worden, wordt hun weerspiegeling dat ook.
-    const strength = instanceIndex.equal(OWN_LIGHT).select(float(1), this.othersStrength).toVarying()
+    // Lichtjes met de gekozen droom blijven helder, net als het lichtje zelf.
+    const sameDream = attribute('dream', 'float').equal(this.chosenDream)
+    const strength = instanceIndex
+      .equal(OWN_LIGHT)
+      .select(float(1), sameDream.select(float(1), this.othersStrength))
+      .toVarying()
     this.reflectionMaterial.opacityNode = reflection.mul(0.5).add(ripples).mul(strength)
     // TSL: het vlakje golft mee, net als het water eronder.
     const height = waveHeight(positionLocal.x, positionLocal.z)
@@ -193,8 +214,9 @@ export default class Lights {
       helper.updateMatrix()
       this.mesh.setMatrixAt(i, helper.matrix)
 
-      const dream = dreams[i % dreams.length]
-      this.mesh.setColorAt(i, color.set(DREAM_COLORS[dream]))
+      const dreamNumber = i % dreams.length
+      this.mesh.setColorAt(i, color.set(DREAM_COLORS[dreams[dreamNumber]]))
+      this.dreamIds.setX(i, dreamNumber)
     }
   }
 
@@ -209,9 +231,11 @@ export default class Lights {
       const droomKleur = DREAM_COLORS[lichtjes[i].droom]
       if (!droomKleur) continue // een droom die we niet kennen, slaan we over
       this.mesh.setColorAt(OWN_LIGHT + 1 + i, color.set(droomKleur))
+      this.dreamIds.setX(OWN_LIGHT + 1 + i, DREAM_NAMES.indexOf(lichtjes[i].droom))
     }
-    // Zegt aan Three.js dat de kleuren veranderd zijn. De weerspiegelingen delen ze.
+    // Zegt aan Three.js dat de kleuren en dromen veranderd zijn. De weerspiegelingen delen ze.
     this.mesh.instanceColor.needsUpdate = true
+    this.dreamIds.needsUpdate = true
   }
 
   // Het lichtje van de bezoeker. Het bestaat al, maar met grootte 0,
@@ -239,6 +263,7 @@ export default class Lights {
   launch(droom) {
     this.mesh.setColorAt(OWN_LIGHT, this.ownColor.set(DREAM_COLORS[droom]))
     this.mesh.instanceColor.needsUpdate = true
+    this.chosenDream.value = DREAM_NAMES.indexOf(droom) // de lichtjes van deze droom blijven helder
     this.elapsed = 0
     this.isTravelling = true // vanaf nu beweegt update() het lichtje
   }
