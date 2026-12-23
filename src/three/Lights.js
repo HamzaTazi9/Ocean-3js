@@ -13,13 +13,16 @@ import {
   fract,
   instanceIndex,
   max,
+  output,
   positionLocal,
   sin,
   smoothstep,
   time,
+  uniform,
   uv,
   vec2,
   vec3,
+  vec4,
 } from 'three/tsl'
 import { waveHeight } from './Water.js'
 
@@ -41,11 +44,14 @@ const REFLECTION_BEHIND = 0.15 // welk deel van het stukje achter het lichtje li
 
 // Het lichtje van de bezoeker is kopie nummer 0 in de InstancedMesh.
 const OWN_LIGHT = 0
-const OWN_LIGHT_SCALE = 1.6 // iets groter dan de andere, zodat je het kunt volgen
-const OWN_LIGHT_END_SCALE = 4 // in de verte lijkt alles kleiner; daarom groeit het onderweg
+const OWN_LIGHT_SCALE = 3 // duidelijk groter dan de andere, zodat je het meteen ziet
+const OWN_LIGHT_END_SCALE = 8 // in de verte lijkt alles kleiner; daarom groeit het onderweg
 const OWN_LIGHT_START = { x: 0, z: 3 } // vooraan op het water, dicht bij de camera
 export const OWN_LIGHT_END_Z = -45 // zo ver drijft het; verder weg is het te klein om nog te volgen
-const TRAVEL_SECONDS = 50 // hoe lang de tocht duurt
+const ENTRANCE_SECONDS = 3 // zo lang blijft het eerst vooraan, terwijl het opgloeit
+const TRAVEL_SECONDS = 40 // hoe lang de tocht daarna duurt
+const OWN_LIGHT_CENTER = 0.35 // hoeveel wit licht er in het midden bijkomt
+const DIMMED = 0.25 // zo zwak worden de andere lichtjes als dat van de bezoeker vertrekt
 
 // Wie in zijn instellingen "minder beweging" heeft gekozen, krijgt bijna stille weerspiegelingen.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -76,7 +82,17 @@ export default class Lights {
     const speed = fract(index.mul(0.618)).mul(1.2).add(0.6)
     const wave = sin(time.mul(speed).add(phase)).mul(0.5).add(0.5) // loopt van 0 tot 1
     const twinkle = wave.mul(0.45).add(0.55).toVarying() // blijft tussen 0,55 en 1: zacht blinken
-    this.material.opacityNode = max(core, glow).mul(twinkle)
+    // TSL: het lichtje van de bezoeker blinkt niet, maar schijnt altijd op volle kracht.
+    // De andere lichtjes kunnen we samen zwakker maken met één getal (een uniform).
+    this.othersStrength = uniform(1)
+    const isOwn = instanceIndex.equal(OWN_LIGHT)
+    const strength = isOwn.select(float(1), this.othersStrength).toVarying()
+    // Het midden is bijna wit en naar buiten toe zie je de droomkleur, zoals bij een echte lantaarn.
+    // `output` is de kleur die Three.js al berekend heeft; daar tellen we wit licht bij op.
+    const whiteLight = isOwn.select(float(OWN_LIGHT_CENTER), float(0)).toVarying()
+    const center = float(1).sub(smoothstep(0, 0.2, distanceToCenter))
+    this.material.outputNode = vec4(output.rgb.add(center.mul(whiteLight)), output.a)
+    this.material.opacityNode = max(core, glow).mul(isOwn.select(float(1), twinkle)).mul(strength)
     // TSL: elk lichtje gaat mee op en neer met de golf op zijn plek.
     const height = waveHeight(positionLocal.x, positionLocal.z)
     this.material.positionNode = positionLocal.add(vec3(0, height, 0))
@@ -126,7 +142,9 @@ export default class Lights {
     const ringFade = smoothstep(0.12, 0.25, distance).mul(float(1).sub(smoothstep(0.3, 0.7, distance)))
     const ripples = ring.mul(ringFade).mul(0.08)
 
-    this.reflectionMaterial.opacityNode = reflection.mul(0.5).add(ripples)
+    // Als de andere lichtjes zwakker worden, wordt hun weerspiegeling dat ook.
+    const strength = instanceIndex.equal(OWN_LIGHT).select(float(1), this.othersStrength).toVarying()
+    this.reflectionMaterial.opacityNode = reflection.mul(0.5).add(ripples).mul(strength)
     // TSL: het vlakje golft mee, net als het water eronder.
     const height = waveHeight(positionLocal.x, positionLocal.z)
     this.reflectionMaterial.positionNode = positionLocal.add(vec3(0, height, 0))
@@ -169,7 +187,8 @@ export default class Lights {
     this.ownLight = new Object3D()
     this.ownColor = new Color()
     this.ownLight.scale.setScalar(0)
-    this.travelled = 1 // hoe ver de tocht is: 0 = vertrokken, 1 = er is niets (meer) onderweg
+    this.isTravelling = false // is het lichtje onderweg?
+    this.elapsed = 0 // hoeveel seconden geleden er een droom gekozen werd
     this.destinationX = 0 // hoe ver naar rechts Ceuta ligt, zie setDestination()
     this.placeOwnLight()
     this.mesh.setColorAt(OWN_LIGHT, this.ownColor)
@@ -187,7 +206,8 @@ export default class Lights {
   launch(droom) {
     this.mesh.setColorAt(OWN_LIGHT, this.ownColor.set(DREAM_COLORS[droom]))
     this.mesh.instanceColor.needsUpdate = true
-    this.travelled = 0 // update() zet het lichtje nu vooraan en laat het vertrekken
+    this.elapsed = 0
+    this.isTravelling = true // vanaf nu beweegt update() het lichtje
   }
 
   // Wordt door Sea.js aangeroepen: hoe ver naar links of rechts het lichtje moet uitkomen.
@@ -198,13 +218,21 @@ export default class Lights {
   // Wordt door Sea.js bij elk beeld aangeroepen. `seconds` is de tijd sinds het vorige beeld.
   // Zo drijft het lichtje op elk scherm even snel, ook als dat minder beelden per seconde toont.
   update(seconds) {
-    if (this.travelled >= 1) return
+    if (!this.isTravelling) return
 
-    this.travelled = Math.min(1, this.travelled + (seconds * MOTION_SPEED) / TRAVEL_SECONDS)
+    this.elapsed += seconds
+    // Eerst verschijnt het vooraan (entrance), pas daarna begint de tocht (travelled).
+    // Allebei lopen ze van 0 (begin) tot 1 (klaar).
+    const entrance = Math.min(1, this.elapsed / ENTRANCE_SECONDS)
+    const travelTime = Math.max(0, this.elapsed - ENTRANCE_SECONDS) * MOTION_SPEED
+    const travelled = Math.min(1, travelTime / TRAVEL_SECONDS)
     // In het kwadraat: het lichtje vertrekt traag en gaat dan geleidelijk sneller.
     // Dichtbij lijkt alles sneller te bewegen, dus zo ziet de tocht er rustig uit.
-    const eased = this.travelled * this.travelled
-    const scale = mix(OWN_LIGHT_SCALE, OWN_LIGHT_END_SCALE, eased)
+    const eased = travelled * travelled
+
+    // Bij het verschijnen groeit het uit het niets, gloeit even extra groot op en wordt dan rustig.
+    const appear = Math.min(1, entrance * 3) + Math.sin(entrance * Math.PI) * 0.6
+    const scale = mix(OWN_LIGHT_SCALE, OWN_LIGHT_END_SCALE, eased) * appear
     this.ownLight.scale.setScalar(scale)
     // Een groter lichtje moet ook iets hoger liggen, anders zakt zijn weerspiegeling onder het water.
     this.ownLight.position.set(
@@ -212,7 +240,16 @@ export default class Lights {
       (LIGHT_SIZE / 4) * scale,
       mix(OWN_LIGHT_START.z, OWN_LIGHT_END_Z, eased),
     )
+    this.dimOthers(travelled, seconds)
+    this.isTravelling = travelled < 1
     this.placeOwnLight()
+  }
+
+  // De andere lichtjes worden zwak bij het vertrek en komen tijdens de tocht langzaam terug.
+  dimOthers(travelled, seconds) {
+    const target = mix(DIMMED, 1, travelled)
+    const step = Math.min(1, seconds * 2) // elk beeld een klein stukje dichter bij het doel
+    this.othersStrength.value = mix(this.othersStrength.value, target, step)
   }
 
   dispose() {

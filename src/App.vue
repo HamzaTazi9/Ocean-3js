@@ -143,17 +143,18 @@ body {
   font-family: 'Cormorant Garamond', Georgia, serif;
 }
 
-/* Het scherm waar de bezoeker een droom kiest, ook gecentreerd boven de zee. */
+/* Het scherm waar de bezoeker een droom kiest. De tekst en de knoppen staan bovenaan, in de lucht,
+   zodat de zee vrij blijft en je je lichtje de hele tocht kunt volgen. */
 .dream-section {
   position: relative;
   z-index: 1;
   box-sizing: border-box;
   min-height: 100vh;
-  padding: 2rem;
+  padding: 6.5rem 1.5rem 2rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   text-align: center;
 }
 
