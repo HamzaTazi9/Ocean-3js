@@ -15,6 +15,7 @@ export const REST_PITCH = 0.1 // een klein beetje omhoog kijken
 const START_X = -4 // waar de camera begint: links van het midden (de stad ligt links)
 const IMAGE_RATIO = 2576 / 1429 // breedte gedeeld door hoogte van elke laag
 const HORIZON = 0.565 // de horizon ligt op 56,5% van boven in elke laag (gemeten)
+const FOCUS_X = 0.3 // de minaret van de stad ligt op 30% van links; die moet op een smal scherm in beeld blijven
 const FADE_START = 0.7 // vanaf hier gaan de lagen langzaam over in de homepagina (tot 1)
 
 // Van achter naar voren. z = afstand tot de camera: hoe verder weg, hoe minder de laag schuift.
@@ -92,9 +93,17 @@ export default class Intro {
       // De lucht moet ook vol blijven als de camera naar rechts glijdt.
       if (config.cover) height *= 1 + Math.abs(START_X) / viewHalfWidth
 
-      mesh.scale.set(height * IMAGE_RATIO, height, 1)
+      const width = height * IMAGE_RATIO
+      mesh.scale.set(width, height, 1)
+
+      // Op een smal scherm zie je maar een stuk van de laag. We schuiven de laag naar rechts,
+      // zodat de stad (links) in beeld komt, maar nooit verder dan de linkerrand van de laag.
+      const wantedShift = (0.5 - FOCUS_X) * width
+      const maxShift = Math.max(0, (width - viewHalfWidth * 2) / 2)
+      const shift = Math.min(wantedShift, maxShift)
+
       // De horizon van de laag ligt op de hoogte van de camera (dezelfde als de horizon van het water).
-      mesh.position.set(START_X, REST_POSITION[1] + (HORIZON - 0.5) * height, config.z)
+      mesh.position.set(START_X + shift, REST_POSITION[1] + (HORIZON - 0.5) * height, config.z)
     }
   }
 
