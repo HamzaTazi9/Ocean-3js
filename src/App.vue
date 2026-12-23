@@ -40,6 +40,12 @@ const gekozenDroom = ref('')
 const sceneContainer = ref(null)
 let sea = null
 
+// Onthoudt de gekozen droom en laat het lichtje van de bezoeker vertrekken.
+function kiesDroom(droom) {
+  gekozenDroom.value = droom
+  sea.launchLight(droom)
+}
+
 onMounted(() => {
   sea = new Sea(sceneContainer.value)
   sea.start()
@@ -83,7 +89,7 @@ onBeforeUnmount(() => {
   <section class="dream-section">
     <h2>Waar zou jij voor vertrekken?</h2>
     <p class="dream-subtitle">Kies één droom. Je lichtje vertrekt, het toeval beslist.</p>
-    <DreamPicker @kies="gekozenDroom = $event" />
+    <DreamPicker @kies="kiesDroom" />
     <p v-if="gekozenDroom" class="chosen">Je koos: {{ gekozenDroom }}</p>
   </section>
 </template>
@@ -137,17 +143,18 @@ body {
   font-family: 'Cormorant Garamond', Georgia, serif;
 }
 
-/* Het scherm waar de bezoeker een droom kiest, ook gecentreerd boven de zee. */
+/* Het scherm waar de bezoeker een droom kiest. De tekst en de knoppen staan bovenaan, in de lucht,
+   zodat de zee vrij blijft en je je lichtje de hele tocht kunt volgen. */
 .dream-section {
   position: relative;
   z-index: 1;
   box-sizing: border-box;
   min-height: 100vh;
-  padding: 2rem;
+  padding: 6.5rem 1.5rem 2rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   text-align: center;
 }
 
