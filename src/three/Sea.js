@@ -85,6 +85,11 @@ export default class Sea {
     this.lights.launch(droom)
   }
 
+  // Zet de lichtjes uit de backend op de zee.
+  setLights(lichtjes) {
+    this.lights.setLights(lichtjes)
+  }
+
   // De browser geeft bij elk beeld de tijd mee, in milliseconden.
   render(now) {
     const seconds = Math.min((now - this.previousTime) / 1000, MAX_FRAME_SECONDS)
