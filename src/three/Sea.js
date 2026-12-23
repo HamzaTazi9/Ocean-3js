@@ -1,11 +1,13 @@
 import { Color, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu'
 import Backdrop from './Backdrop.js'
-import Lights from './Lights.js'
+import Lights, { OWN_LIGHT_END_Z } from './Lights.js'
 import Mist from './Mist.js'
 import Water from './Water.js'
 
 const SKY_COLOR = '#101D2B' // dezelfde kleur als het water in de verte
 const MOBILE_WIDTH = 768
+const CEUTA_X = 70 // waar de stad ligt op de achtergrondfoto, gemeten vanaf het midden van de foto
+const MAX_FRAME_SECONDS = 0.1 // na een pauze (ander tabblad) springt het lichtje zo niet vooruit
 
 // Beheert de Three.js-scène: scène, camera, renderer en de animatielus.
 // Deze klasse weet niets van Vue, zodat de scène los staat van de componenten.
@@ -34,6 +36,7 @@ export default class Sea {
     this.scene.add(this.mist.group)
 
     this.renderer = new WebGPURenderer({ antialias: true })
+    this.previousTime = 0 // wanneer het vorige beeld getekend werd
 
     // Zo blijft "this" naar deze klasse wijzen als de browser de functie oproept.
     this.onResize = this.onResize.bind(this)
@@ -56,6 +59,7 @@ export default class Sea {
     this.camera.updateProjectionMatrix()
     // Op een smal scherm schuift de achtergrond, zodat Ceuta in beeld blijft.
     this.backdrop.fitToCamera(this.camera)
+    this.lights.setDestination(this.findCeutaX())
 
     // Op gsm ook minder mist en minder lichtjes.
     this.mist.setMobile(isMobile)
@@ -66,12 +70,26 @@ export default class Sea {
     this.renderer.setSize(width, height)
   }
 
+  // Waar moet het lichtje uitkomen zodat het voor Ceuta ligt, gezien vanaf de camera?
+  // De foto staat veel verder weg dan het einde van de tocht. We trekken een rechte lijn
+  // van de camera naar de stad en kijken waar het lichtje op die lijn ligt.
+  findCeutaX() {
+    const backdrop = this.backdrop.mesh.position
+    const cameraZ = this.camera.position.z
+    const part = (cameraZ - OWN_LIGHT_END_Z) / (cameraZ - backdrop.z)
+    return (backdrop.x + CEUTA_X) * part
+  }
+
   // Laat het lichtje van de bezoeker vertrekken, in de kleur van de gekozen droom.
   launchLight(droom) {
     this.lights.launch(droom)
   }
 
-  render() {
+  // De browser geeft bij elk beeld de tijd mee, in milliseconden.
+  render(now) {
+    const seconds = Math.min((now - this.previousTime) / 1000, MAX_FRAME_SECONDS)
+    this.previousTime = now
+    this.lights.update(seconds)
     this.renderer.render(this.scene, this.camera)
   }
 

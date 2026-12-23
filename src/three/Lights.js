@@ -42,7 +42,10 @@ const REFLECTION_BEHIND = 0.15 // welk deel van het stukje achter het lichtje li
 // Het lichtje van de bezoeker is kopie nummer 0 in de InstancedMesh.
 const OWN_LIGHT = 0
 const OWN_LIGHT_SCALE = 1.6 // iets groter dan de andere, zodat je het kunt volgen
+const OWN_LIGHT_END_SCALE = 4 // in de verte lijkt alles kleiner; daarom groeit het onderweg
 const OWN_LIGHT_START = { x: 0, z: 3 } // vooraan op het water, dicht bij de camera
+export const OWN_LIGHT_END_Z = -45 // zo ver drijft het; verder weg is het te klein om nog te volgen
+const TRAVEL_SECONDS = 50 // hoe lang de tocht duurt
 
 // Wie in zijn instellingen "minder beweging" heeft gekozen, krijgt bijna stille weerspiegelingen.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -166,6 +169,8 @@ export default class Lights {
     this.ownLight = new Object3D()
     this.ownColor = new Color()
     this.ownLight.scale.setScalar(0)
+    this.travelled = 1 // hoe ver de tocht is: 0 = vertrokken, 1 = er is niets (meer) onderweg
+    this.destinationX = 0 // hoe ver naar rechts Ceuta ligt, zie setDestination()
     this.placeOwnLight()
     this.mesh.setColorAt(OWN_LIGHT, this.ownColor)
   }
@@ -178,16 +183,36 @@ export default class Lights {
     this.mesh.instanceMatrix.needsUpdate = true
   }
 
-  // Zet het lichtje van de bezoeker vooraan op het water, in de kleur van de gekozen droom.
+  // Laat het lichtje van de bezoeker (opnieuw) vertrekken, in de kleur van de gekozen droom.
   launch(droom) {
-    // Een groter lichtje moet ook iets hoger liggen, anders zakt zijn weerspiegeling onder het water.
-    const height = (LIGHT_SIZE / 4) * OWN_LIGHT_SCALE
-    this.ownLight.position.set(OWN_LIGHT_START.x, height, OWN_LIGHT_START.z)
-    this.ownLight.scale.setScalar(OWN_LIGHT_SCALE)
-    this.placeOwnLight()
-
     this.mesh.setColorAt(OWN_LIGHT, this.ownColor.set(DREAM_COLORS[droom]))
     this.mesh.instanceColor.needsUpdate = true
+    this.travelled = 0 // update() zet het lichtje nu vooraan en laat het vertrekken
+  }
+
+  // Wordt door Sea.js aangeroepen: hoe ver naar links of rechts het lichtje moet uitkomen.
+  setDestination(x) {
+    this.destinationX = x
+  }
+
+  // Wordt door Sea.js bij elk beeld aangeroepen. `seconds` is de tijd sinds het vorige beeld.
+  // Zo drijft het lichtje op elk scherm even snel, ook als dat minder beelden per seconde toont.
+  update(seconds) {
+    if (this.travelled >= 1) return
+
+    this.travelled = Math.min(1, this.travelled + (seconds * MOTION_SPEED) / TRAVEL_SECONDS)
+    // In het kwadraat: het lichtje vertrekt traag en gaat dan geleidelijk sneller.
+    // Dichtbij lijkt alles sneller te bewegen, dus zo ziet de tocht er rustig uit.
+    const eased = this.travelled * this.travelled
+    const scale = mix(OWN_LIGHT_SCALE, OWN_LIGHT_END_SCALE, eased)
+    this.ownLight.scale.setScalar(scale)
+    // Een groter lichtje moet ook iets hoger liggen, anders zakt zijn weerspiegeling onder het water.
+    this.ownLight.position.set(
+      mix(OWN_LIGHT_START.x, this.destinationX, eased),
+      (LIGHT_SIZE / 4) * scale,
+      mix(OWN_LIGHT_START.z, OWN_LIGHT_END_Z, eased),
+    )
+    this.placeOwnLight()
   }
 
   dispose() {
@@ -198,6 +223,11 @@ export default class Lights {
     this.reflectionMaterial.dispose()
     this.reflections.dispose()
   }
+}
+
+// Een getal tussen start en end: bij amount 0 is het start, bij amount 1 is het end.
+function mix(start, end, amount) {
+  return start + (end - start) * amount
 }
 
 function randomBetween(min, max) {
