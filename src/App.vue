@@ -4,7 +4,7 @@ import Sea from './three/Sea.js'
 import Chapter from './components/Chapter.vue'
 import DreamPicker from './components/DreamPicker.vue'
 import Navigation from './components/Navigation.vue'
-import { stuurLichtje } from './api.js'
+import { haalLichtjesOp, stuurLichtje } from './api.js'
 
 // Het artikel in El País waar het dagboek van Mohamed staat.
 const EL_PAIS_URL =
@@ -50,9 +50,13 @@ function kiesDroom(droom) {
   stuurLichtje(droom)
 }
 
-onMounted(() => {
+onMounted(async () => {
   sea = new Sea(sceneContainer.value)
   sea.start()
+
+  // De lichtjes van alle bezoekers. Lukt dat niet (backend uit), dan blijft de zee zoals ze is.
+  const lichtjes = await haalLichtjesOp()
+  if (lichtjes) sea.setLights(lichtjes)
 })
 
 onBeforeUnmount(() => {

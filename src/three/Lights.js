@@ -198,6 +198,22 @@ export default class Lights {
     }
   }
 
+  // Zet de lichtjes uit de backend op de zee: elk voorbeeldlichtje krijgt de kleur van de droom
+  // van een echt lichtje. De plek blijft zoals die was. Zijn er minder echte lichtjes dan plekken,
+  // dan blijven de overige voorbeeldlichtjes staan. De nieuwste lichtjes staan vooraan in de lijst,
+  // dus die zie je ook op gsm, waar we er minder tekenen.
+  setLights(lichtjes) {
+    const color = new Color()
+    const count = Math.min(lichtjes.length, MAX_LIGHTS - (OWN_LIGHT + 1))
+    for (let i = 0; i < count; i++) {
+      const droomKleur = DREAM_COLORS[lichtjes[i].droom]
+      if (!droomKleur) continue // een droom die we niet kennen, slaan we over
+      this.mesh.setColorAt(OWN_LIGHT + 1 + i, color.set(droomKleur))
+    }
+    // Zegt aan Three.js dat de kleuren veranderd zijn. De weerspiegelingen delen ze.
+    this.mesh.instanceColor.needsUpdate = true
+  }
+
   // Het lichtje van de bezoeker. Het bestaat al, maar met grootte 0,
   // zodat je het pas ziet als er een droom gekozen is.
   createOwnLight() {
