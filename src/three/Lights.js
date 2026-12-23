@@ -51,8 +51,9 @@ const OWN_LIGHT_SCALE = 3 // duidelijk groter dan de andere, zodat je het meteen
 const OWN_LIGHT_END_SCALE = 8 // in de verte lijkt alles kleiner; daarom groeit het onderweg
 const OWN_LIGHT_START = { x: 0, z: 3 } // vooraan op het water, dicht bij de camera
 export const OWN_LIGHT_END_Z = -45 // zo ver drijft het; verder weg is het te klein om nog te volgen
-const ENTRANCE_SECONDS = 3 // zo lang blijft het eerst vooraan, terwijl het opgloeit
-const TRAVEL_SECONDS = 40 // hoe lang de tocht daarna duurt
+const ENTRANCE_SECONDS = 2 // zo lang blijft het eerst vooraan, terwijl het opgloeit
+const TRAVEL_SECONDS = 18 // hoe lang de tocht daarna duurt
+const SPEED_UP = 0.7 // hoeveel het onderweg versnelt: 0 = altijd even snel, 1 = heel traag vertrekken
 const OWN_LIGHT_COLOR = 1.2 // hoeveel sterker de droomkleur is dan bij de andere lichtjes
 const OWN_LIGHT_CENTER = 0.35 // hoeveel wit licht er in het midden bijkomt
 const DIMMED = 0.25 // zo zwak worden de andere lichtjes als dat van de bezoeker vertrekt
@@ -242,9 +243,11 @@ export default class Lights {
     const entrance = Math.min(1, this.elapsed / ENTRANCE_SECONDS)
     const travelTime = Math.max(0, this.elapsed - ENTRANCE_SECONDS) * MOTION_SPEED
     const travelled = Math.min(1, travelTime / TRAVEL_SECONDS)
-    // In het kwadraat: het lichtje vertrekt traag en gaat dan geleidelijk sneller.
-    // Dichtbij lijkt alles sneller te bewegen, dus zo ziet de tocht er rustig uit.
-    const eased = travelled * travelled
+    // Hoe ver is het lichtje op zijn weg? Een mengeling van twee snelheden:
+    // `travelled` gaat altijd even snel, dus het lichtje vertrekt meteen zichtbaar.
+    // `travelled * travelled` begint traag en versnelt. Dichtbij lijkt alles sneller te bewegen,
+    // dus zo blijft de tocht er rustig uitzien.
+    const eased = mix(travelled, travelled * travelled, SPEED_UP)
 
     // Bij het verschijnen groeit het uit het niets, gloeit even extra groot op en wordt dan rustig.
     const appear = Math.min(1, entrance * 3) + Math.sin(entrance * Math.PI) * 0.6
