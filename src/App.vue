@@ -1,7 +1,8 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import Sea from './three/Sea.js'
 import Chapter from './components/Chapter.vue'
+import DreamConfirm from './components/DreamConfirm.vue'
 import DreamPicker from './components/DreamPicker.vue'
 import Navigation from './components/Navigation.vue'
 import { haalLichtjesOp, haalStatsOp, stuurLichtje } from './api.js'
@@ -45,14 +46,20 @@ const chapters = [
   },
 ]
 
-// De droom die de bezoeker koos. Leeg tot er op een knop is geklikt.
-const gekozenDroom = ref('')
+// Onder deze naam onthoudt de browser de keuze (localStorage), ook na het herladen.
+const KEUZE_SLEUTEL = 'lichtjes-gekozen-droom'
+
+// De droom die de bezoeker koos. Leeg tot er op een knop is geklikt, of de keuze van een vorig bezoek.
+const gekozenDroom = ref(leesKeuze())
+
+// true = de keuze staat vast en de knoppen werken niet meer. Zo telt elke bezoeker maar één keer.
+const keuzeVast = ref(gekozenDroom.value !== '')
+
+// De droom waarop net geklikt is, maar die nog niet bevestigd is. Leeg = er staat geen vraag open.
+const teBevestigen = ref('')
 
 // Hoeveel andere mensen dezelfde droom kozen. null = nog niet bekend, dan tonen we geen zin.
 const aantalAnderen = ref(null)
-
-// Hoeveel lichtjes deze bezoeker zelf al stuurde, per droom. Die tellen we niet mee bij de anderen.
-const eigenLichtjes = {}
 
 // Maakt van het aantal een zin die ook klopt bij 0 en bij 1.
 const anderenZin = computed(() => {
@@ -65,27 +72,75 @@ const anderenZin = computed(() => {
 const sceneContainer = ref(null)
 const startSection = ref(null)
 const headSection = ref(null)
+const dreamPicker = ref(null)
 let sea = null
+
+// Leest de bewaarde keuze. Sommige browsers blokkeren localStorage: dan begint de bezoeker gewoon opnieuw.
+function leesKeuze() {
+  try {
+    return localStorage.getItem(KEUZE_SLEUTEL) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+// Bewaart de keuze in de browser van de bezoeker. Alleen de naam van de droom, geen persoonsgegevens.
+function bewaarKeuze(droom) {
+  try {
+    localStorage.setItem(KEUZE_SLEUTEL, droom)
+  } catch {
+    // Geblokkeerd: de keuze blijft dan vast tot de pagina herladen wordt.
+  }
+}
+
+// Een klik op een droom stelt eerst de vraag. Er vertrekt nog niets.
+function vraagBevestiging(droom) {
+  if (!keuzeVast.value) teBevestigen.value = droom
+}
+
+// Ja: nu pas ligt de keuze vast en vertrekt het lichtje.
+function bevestig() {
+  const droom = teBevestigen.value
+  teBevestigen.value = ''
+  kiesDroom(droom)
+}
+
+// Nee: de vraag verdwijnt en de bezoeker kan opnieuw kiezen. De focus gaat terug naar de droomknoppen.
+async function annuleer() {
+  const droom = teBevestigen.value
+  teBevestigen.value = ''
+  await nextTick()
+  dreamPicker.value.focusDroom(droom)
+}
 
 // Onthoudt de gekozen droom, laat het lichtje van de bezoeker vertrekken
 // en stuurt de droom naar de backend. Het lichtje wacht niet op het antwoord:
 // het vertrekt ook als de backend traag is of uit staat.
 async function kiesDroom(droom) {
+  if (keuzeVast.value) return
+  // Meteen vastzetten, zodat snel dubbelklikken geen twee lichtjes geeft.
+  keuzeVast.value = true
   gekozenDroom.value = droom
   aantalAnderen.value = null
   sea.launchLight(droom)
 
   const lichtje = await stuurLichtje(droom)
-  if (lichtje) eigenLichtjes[droom] = (eigenLichtjes[droom] ?? 0) + 1
+  if (!lichtje) {
+    // Niet bewaard (backend uit): de bezoeker mag het opnieuw proberen.
+    keuzeVast.value = false
+    return
+  }
+  bewaarKeuze(droom)
   toonAantalAnderen(droom)
 }
 
-// Vraagt aan de backend hoeveel mensen deze droom kozen en trekt de eigen lichtjes daarvan af.
+// Vraagt aan de backend hoeveel mensen deze droom kozen en trekt het eigen lichtje daarvan af.
 async function toonAantalAnderen(droom) {
   const stats = await haalStatsOp()
-  // Geen antwoord, of de bezoeker koos intussen een andere droom? Dan tonen we dit aantal niet.
-  if (!stats || gekozenDroom.value !== droom) return
-  aantalAnderen.value = Math.max(0, stats.dromen[droom].totaal - (eigenLichtjes[droom] ?? 0))
+  const telling = stats?.dromen[droom]
+  // Geen antwoord van de backend? Dan tonen we geen zin.
+  if (!telling) return
+  aantalAnderen.value = Math.max(0, telling.totaal - 1)
 }
 
 // Rekent uit hoe ver de bezoeker voorbij START gescrold is en geeft dat door aan de scène.
@@ -103,6 +158,9 @@ onMounted(async () => {
   // passive: we kijken alleen mee, zodat het scrollen zelf vlot blijft.
   window.addEventListener('scroll', volgScroll, { passive: true })
   window.addEventListener('resize', volgScroll)
+
+  // Koos deze bezoeker al bij een vorig bezoek? Dan tonen we meteen weer hoeveel anderen dat ook deden.
+  if (keuzeVast.value) toonAantalAnderen(gekozenDroom.value)
 
   // De lichtjes van alle bezoekers. Lukt dat niet (backend uit), dan blijft de zee zoals ze is.
   const lichtjes = await haalLichtjesOp()
@@ -153,9 +211,23 @@ onBeforeUnmount(() => {
   <section class="dream-section">
     <h2>Waar zou jij voor vertrekken?</h2>
     <p class="dream-subtitle">Kies één droom. Je lichtje vertrekt, het toeval beslist.</p>
-    <DreamPicker @kies="kiesDroom" />
-    <p v-if="gekozenDroom" class="chosen-dream">Je koos: {{ gekozenDroom }}</p>
-    <p v-if="anderenZin" class="same-dream">{{ anderenZin }}</p>
+    <DreamPicker
+      ref="dreamPicker"
+      :gekozen="teBevestigen ? '' : gekozenDroom"
+      :aangeklikt="teBevestigen"
+      :vast="keuzeVast"
+      @kies="vraagBevestiging"
+    />
+    <!-- key: bij een andere droom begint de vraag opnieuw, met de focus op de nieuwe vraag. -->
+    <DreamConfirm
+      v-if="teBevestigen"
+      :key="teBevestigen"
+      :droom="teBevestigen"
+      @ja="bevestig"
+      @nee="annuleer"
+    />
+    <p v-if="gekozenDroom && !teBevestigen" class="chosen-dream">Je koos: {{ gekozenDroom }}</p>
+    <p v-if="anderenZin && !teBevestigen" class="same-dream">{{ anderenZin }}</p>
   </section>
 </template>
 

@@ -11,29 +11,38 @@ const dreams = [
   { naam: 'vrijheid', kleur: '#E9DFCE' },
 ]
 
-// Onthoudt welke droom is gekozen, zodat die knop sterker kan gloeien.
-const gekozen = ref('')
+defineProps({
+  // De gekozen droom, zodat die knop sterker kan gloeien. Leeg = nog niets gekozen.
+  gekozen: { type: String, default: '' },
+  // De droom waarvoor de bevestigingsvraag open staat. Die knop krijgt een sterkere rand.
+  aangeklikt: { type: String, default: '' },
+  // true = de keuze staat vast, de knoppen werken niet meer.
+  vast: { type: Boolean, default: false },
+})
 
 // Geeft de gekozen droom door aan het component dat dit gebruikt (App.vue).
 const emit = defineEmits(['kies'])
 
-function kies(naam) {
-  gekozen.value = naam
-  emit('kies', naam)
+// Zet de focus op de knop van een droom. App.vue gebruikt dit als de bezoeker "Nee" antwoordt.
+const picker = ref(null)
+function focusDroom(naam) {
+  picker.value.children[dreams.findIndex((dream) => dream.naam === naam)]?.focus()
 }
+defineExpose({ focusDroom })
 </script>
 
 <template>
-  <div class="dream-picker">
+  <div ref="picker" class="dream-picker">
     <button
       v-for="dream in dreams"
       :key="dream.naam"
       type="button"
       class="dream-button"
-      :class="{ chosen: gekozen === dream.naam }"
+      :class="{ chosen: gekozen === dream.naam, asked: aangeklikt === dream.naam }"
       :style="{ '--kleur': dream.kleur }"
       :aria-pressed="gekozen === dream.naam"
-      @click="kies(dream.naam)"
+      :disabled="vast"
+      @click="emit('kies', dream.naam)"
     >
       <span class="naam">{{ dream.naam }}</span>
       <span v-if="gekozen === dream.naam" class="label">gekozen</span>
@@ -72,7 +81,7 @@ function kies(naam) {
   transition: box-shadow 0.25s, border-color 0.25s, background 0.25s;
 }
 
-.dream-button:hover {
+.dream-button:hover:not(:disabled) {
   border-color: var(--kleur);
   background: rgba(23, 64, 74, 0.78);
   box-shadow: 0 0 1rem color-mix(in srgb, var(--kleur) 35%, transparent);
@@ -81,6 +90,21 @@ function kies(naam) {
 .dream-button:focus-visible {
   outline: 2px solid var(--kleur);
   outline-offset: 3px;
+}
+
+/* De vraag staat open voor deze droom: een volle rand, maar nog niet gevuld. */
+.dream-button.asked {
+  border-color: var(--kleur);
+  box-shadow: 0 0 1rem color-mix(in srgb, var(--kleur) 50%, transparent);
+}
+
+/* De keuze staat vast: de andere knoppen worden zwakker en reageren niet meer. */
+.dream-button:disabled {
+  cursor: default;
+}
+
+.dream-button:disabled:not(.chosen) {
+  opacity: 0.45;
 }
 
 /* De gekozen knop wordt een licht: gevuld met de droomkleur en gloeiend. */
