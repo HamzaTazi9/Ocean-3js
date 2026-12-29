@@ -4,6 +4,7 @@ import Intro, { REST_PITCH, REST_POSITION } from './Intro.js'
 import Lights, { OWN_LIGHT_END_Z } from './Lights.js'
 import Mist from './Mist.js'
 import Water from './Water.js'
+import WaterHead from './WaterHead.js'
 
 const SKY_COLOR = '#101D2B' // dezelfde kleur als het water in de verte
 const MOBILE_WIDTH = 768
@@ -44,6 +45,9 @@ export default class Sea {
     this.mist = new Mist()
     this.scene.add(this.mist.group)
 
+    // Het hoofd van water uit hoofdstuk 1. Het zet zichzelf in de scène zodra het geladen is.
+    this.waterHead = new WaterHead(this.scene)
+
     this.renderer = new WebGPURenderer({ antialias: true })
     this.previousTime = 0 // wanneer het vorige beeld getekend werd
     this.introTarget = null // hoe ver de bezoeker gescrold is (0 = Marokko, 1 = de zee)
@@ -71,6 +75,7 @@ export default class Sea {
     // Op een smal scherm schuift de achtergrond, zodat Ceuta in beeld blijft.
     this.backdrop.fitToCamera(this.camera)
     this.intro.fit()
+    this.waterHead.fit(this.camera)
     this.lights.setDestination(this.findCeutaX())
 
     // Op gsm ook minder mist en minder lichtjes.
@@ -123,6 +128,11 @@ export default class Sea {
     this.backdrop.mesh.visible = this.intro.backdropFade > 0
   }
 
+  // Hoe ver de bezoeker in hoofdstuk 1 is: 0 = begin, 1 = voorbij.
+  setHeadProgress(progress) {
+    this.waterHead.setProgress(progress)
+  }
+
   // Laat het lichtje van de bezoeker vertrekken, in de kleur van de gekozen droom.
   launchLight(droom) {
     this.lights.launch(droom)
@@ -139,6 +149,7 @@ export default class Sea {
     this.previousTime = now
     this.followScroll(seconds)
     this.lights.update(seconds)
+    this.waterHead.update(seconds)
     this.renderer.render(this.scene, this.camera)
   }
 
@@ -150,6 +161,7 @@ export default class Sea {
     this.water.dispose()
     this.lights.dispose()
     this.mist.dispose()
+    this.waterHead.dispose()
     this.renderer.dispose()
     this.renderer.domElement.remove()
   }
