@@ -1,0 +1,175 @@
+import { Mesh, MeshBasicNodeMaterial } from 'three/webgpu'
+import {
+  color,
+  dot,
+  float,
+  max,
+  mix,
+  normalMap,
+  normalize,
+  positionWorld,
+  positionViewDirection,
+  reflect,
+  screenUV,
+  smoothstep,
+  texture,
+  time,
+  uv,
+  vec2,
+  vec3,
+  viewportSharedTexture,
+} from 'three/tsl'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+
+const MODEL_URL = '/models/waterhoofd.glb'
+
+// Kleuren uit ons storyboard, dezelfde sfeer als de zee.
+const WATER_TINT = '#8FC4C8' // het water in het hoofd kleurt het licht een beetje teal
+const DEEP_COLOR = '#1B5560' // Deep Teal: de donkere kern van het hoofd
+const SKY_COLOR = '#A9C6D2' // de avondlucht die in het hoofd weerspiegelt
+const GLINT_COLOR = '#F2A65A' // de amberkleurige schittering van de zon
+
+// Waar de zon staat, gezien vanaf de camera: ver weg, laag en iets naar rechts.
+const SUN_DIRECTION = [0.45, 0.35, 0.6]
+
+const SCALE = 8 // het model is op ware grootte (een halve meter); op zee maken we het groot
+const DISTANCE_Z = 2 // de camera staat op z = 10, dus het hoofd staat 8 meter verder
+const SIDE = 0.53 // op een breed scherm staat het hoofd links, halverwege tussen de tekst en de rand
+const LOOK_RIGHT = 0.75 // het hoofd is naar rechts gedraaid, zodat het naar Ceuta kijkt (in radialen)
+const HIDDEN_Y = -4 // zo diep dat het hoofd helemaal onder water zit
+const WIDE_ASPECT = 1.3 // vanaf deze verhouding (breedte / hoogte) past het hoofd naast de tekst
+
+// Wanneer het hoofd stijgt en zakt, als deel van hoofdstuk 1 (0 = begin, 1 = einde).
+const RISE_START = 0
+const RISE_END = 0.42
+const SINK_START = 0.68
+const SINK_END = 0.95
+const LOAD_FROM = -0.6 // het model laadt pas als hoofdstuk 1 dichterbij komt
+
+const SMOOTHNESS = 2.4 // hoe snel het hoofd het scrollen volgt: lager = trager en rustiger
+
+// Wie "minder beweging" heeft gekozen, ziet het hoofd meteen staan, zonder stijgen of zakken.
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// Gaat zacht van 0 naar 1 tussen start en end: traag vertrekken en traag aankomen.
+function ease(value, start, end) {
+  const part = Math.min(1, Math.max(0, (value - start) / (end - start)))
+  return part * part * (3 - 2 * part)
+}
+
+// Het hoofd van water dat in hoofdstuk 1 uit de zee komt.
+// Het stelt Mohamed voor, maar toont geen echt persoon.
+export default class WaterHead {
+  constructor(scene) {
+    this.scene = scene
+    this.mesh = null // komt er pas als het model geladen is
+    this.isLoading = false
+    this.isDisposed = false
+    this.target = 0 // hoe hoog het hoofd moet komen (0 = onder water, 1 = helemaal boven)
+    this.height = 0 // hoe hoog het nu is
+    this.x = 0
+  }
+
+  // Wordt aangeroepen bij het scrollen: 0 = hoofdstuk 1 begint, 1 = hoofdstuk 1 is voorbij.
+  setProgress(progress) {
+    if (progress > LOAD_FROM) this.load()
+    const risen = ease(progress, RISE_START, RISE_END)
+    const sunk = ease(progress, SINK_START, SINK_END)
+    this.target = risen * (1 - sunk)
+    if (reducedMotion) this.target = Math.round(this.target)
+  }
+
+  async load() {
+    if (this.isLoading) return
+    this.isLoading = true
+    try {
+      const model = await new GLTFLoader().loadAsync(MODEL_URL)
+      this.build(model.scene)
+    } catch {
+      // Lukt het laden niet, dan blijft de zee gewoon zonder hoofd.
+      console.warn('Het waterhoofd kon niet geladen worden.')
+    }
+  }
+
+  // Haalt het hoofd uit het model en geeft het ons eigen watermateriaal.
+  build(model) {
+    if (this.isDisposed) return
+    const head = model.getObjectByName('Waterhoofd')
+    this.goldMap = head.material.emissiveMap
+    this.waveMap = head.material.normalMap
+    this.geometry = head.geometry
+    this.material = this.createMaterial()
+
+    this.mesh = new Mesh(this.geometry, this.material)
+    this.mesh.scale.setScalar(SCALE)
+    this.mesh.rotation.y = LOOK_RIGHT
+    this.mesh.renderOrder = 2 // na de zee, de mist en de lichtjes: die zie je door het hoofd heen
+    this.place()
+    this.scene.add(this.mesh)
+  }
+
+  // TSL: de kleur van het hoofd, per pixel.
+  createMaterial() {
+    const material = new MeshBasicNodeMaterial({ transparent: true })
+
+    // 1. De richting van het oppervlak, met rimpels die langzaam naar beneden stromen.
+    const flow = uv().add(vec2(0, time.mul(reducedMotion ? 0 : 0.015)))
+    const normal = normalize(normalMap(texture(this.waveMap, flow), vec2(1.1)))
+    const facing = max(dot(normal, positionViewDirection), 0)
+
+    // 2. Water breekt het licht: we tonen wat achter het hoofd ligt, een beetje verschoven.
+    const behind = viewportSharedTexture(screenUV.add(vec2(normal.x, normal.y.negate()).mul(0.14))).rgb
+    const inside = mix(behind.mul(color(WATER_TINT)), color(DEEP_COLOR), 0.2)
+
+    // 3. Aan de randen (waar je er schuin op kijkt) weerspiegelt water de lucht.
+    const edge = float(1).sub(facing).pow(2.8)
+    const mirrored = reflect(positionViewDirection.negate(), normal)
+    const sky = color(SKY_COLOR).mul(smoothstep(-0.4, 0.9, mirrored.y).mul(0.9).add(0.1))
+
+    // 4. De zon schittert op de natte rand, en de gouden lijntjes komen uit het model.
+    const sun = normalize(vec3(...SUN_DIRECTION))
+    const glint = max(dot(mirrored, sun), 0).pow(110).mul(1.5)
+    const gold = texture(this.goldMap).rgb.mul(0.5)
+
+    material.colorNode = mix(inside, sky, edge.mul(0.95).add(0.05))
+      .add(color(GLINT_COLOR).mul(glint))
+      .add(gold)
+    // 5. Vlak boven het water lost het hoofd op in de zee, zodat er geen harde rand is.
+    material.opacityNode = smoothstep(0, 0.9, positionWorld.y)
+    return material
+  }
+
+  // Wordt door Sea.js aangeroepen als het venster van grootte verandert.
+  // Op een smal scherm is er geen plaats naast de tekst: daar staat het hoofd in het midden.
+  fit(camera) {
+    const halfAngle = (camera.fov / 2) * (Math.PI / 180)
+    // Hoe breed de camera kijkt op de afstand van het hoofd, vanaf het midden tot de rand.
+    const visibleHalfWidth = Math.tan(halfAngle) * (camera.position.z - DISTANCE_Z) * camera.aspect
+    this.x = camera.aspect > WIDE_ASPECT ? -visibleHalfWidth * SIDE : 0
+    this.place()
+  }
+
+  place() {
+    if (!this.mesh) return
+    this.mesh.position.set(this.x, HIDDEN_Y * (1 - this.height), DISTANCE_Z)
+    this.mesh.visible = this.height > 0.001 // onder water tekenen we het niet
+  }
+
+  // Wordt bij elk beeld aangeroepen: het hoofd volgt het scrollen rustig, zonder schokken.
+  update(seconds) {
+    if (!this.mesh) return
+    const step = reducedMotion ? 1 : 1 - Math.exp(-SMOOTHNESS * seconds)
+    this.height += (this.target - this.height) * step
+    this.place()
+  }
+
+  dispose() {
+    this.isDisposed = true
+    if (!this.mesh) return
+    this.scene.remove(this.mesh)
+    this.geometry.dispose()
+    this.material.dispose()
+    this.goldMap.dispose()
+    this.waveMap.dispose()
+  }
+}

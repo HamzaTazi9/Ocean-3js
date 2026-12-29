@@ -50,6 +50,7 @@ const gekozenDroom = ref('')
 
 const sceneContainer = ref(null)
 const startSection = ref(null)
+const headSection = ref(null)
 let sea = null
 
 // Onthoudt de gekozen droom, laat het lichtje van de bezoeker vertrekken
@@ -65,6 +66,8 @@ function kiesDroom(droom) {
 // 0 = helemaal bovenaan, 1 = hoofdstuk 1 begint.
 function volgScroll() {
   sea.setScroll(window.scrollY / startSection.value.offsetHeight)
+  // Hetzelfde voor hoofdstuk 1: 0 = het begint, 1 = het is voorbij. Zo weet het waterhoofd hoe hoog het moet staan.
+  sea.setHeadProgress((window.scrollY - headSection.value.offsetTop) / headSection.value.offsetHeight)
 }
 
 onMounted(async () => {
@@ -101,9 +104,19 @@ onBeforeUnmount(() => {
     </p>
   </main>
 
-  <div id="verhaal" class="chapters">
+  <!-- Hoofdstuk 1 begint met een leeg stuk zee: daar komt het waterhoofd omhoog, vóór de tekst. -->
+  <div ref="headSection" class="chapters head-section">
     <Chapter
-      v-for="chapter in chapters"
+      id="verhaal"
+      :titel="chapters[0].titel"
+      :tekst="chapters[0].tekst"
+      :bronnen="chapters[0].bronnen"
+    />
+  </div>
+
+  <div class="chapters">
+    <Chapter
+      v-for="chapter in chapters.slice(1)"
       :key="chapter.titel"
       :titel="chapter.titel"
       :tekst="chapter.tekst"
@@ -168,6 +181,11 @@ body {
   position: relative;
   z-index: 1;
   font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+/* Eén schermhoogte lege zee boven de tekst van hoofdstuk 1, zodat het waterhoofd kan opkomen. */
+.head-section {
+  padding-top: 100vh;
 }
 
 /* Het scherm waar de bezoeker een droom kiest. De tekst en de knoppen staan bovenaan, in de lucht,

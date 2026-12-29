@@ -53,9 +53,13 @@ src/
     ├── Water.js         het water
     ├── Lights.js        alle lichtjes in één InstancedMesh, met hun weerspiegeling
     ├── Mist.js          de mist boven het water
+    ├── WaterHead.js     het hoofd van water dat in hoofdstuk 1 uit de zee komt
     └── Backdrop.js      de achtergrondfoto
 ```
-De Three.js-scene draait permanent op de achtergrond en weet niets van Vue. `App.vue` maakt de scene aan, geeft de gekozen droom door en ruimt alles op als de pagina verdwijnt. Afbeeldingen staan in `public/images/`.
+De Three.js-scene draait permanent op de achtergrond en weet niets van Vue. `App.vue` maakt de scene aan, geeft de gekozen droom door en ruimt alles op als de pagina verdwijnt. Afbeeldingen staan in `public/images/`. Het 3D-model staat in `public/models/`.
+
+## Bron van het 3D-model
+`public/models/waterhoofd.glb` is ons eigen model, in Blender gebouwd op het basismodel van [MakeHuman](http://www.makehumancommunity.org/) (licentie CC0 1.0). Het toont geen echt persoon.
 
 ## Werkwijze
 Alle afspraken staan in [AGENTS.md](AGENTS.md): eerst een issue, één branch per issue (`naam/issueN`), een pull request met review van de andere student, en een reflectie bij het sluiten van een issue.
