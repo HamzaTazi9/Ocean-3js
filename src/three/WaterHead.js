@@ -22,6 +22,7 @@ import {
 } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import HeadParticles from './HeadParticles.js'
+import HeadRipples from './HeadRipples.js'
 
 const MODEL_URL = '/models/waterhoofd.glb'
 
@@ -73,6 +74,7 @@ export default class WaterHead {
     this.burstTarget = 0 // hoever het hoofd uiteen moet vallen (0 = heel, 1 = helemaal gevallen)
     this.burst = 0 // hoever het nu is
     this.particles = null // komt er pas als het model geladen is
+    this.ripples = null // de ringen op het water waar de deeltjes landen
     this.isMobile = false
     this.dissolve = uniform(1) // 1 = het hoofd is helemaal te zien, 0 = het is vervangen door deeltjes
     this.x = 0
@@ -116,9 +118,12 @@ export default class WaterHead {
     this.mesh.renderOrder = 2 // na de zee, de mist en de lichtjes: die zie je door het hoofd heen
     this.particles = new HeadParticles(this.geometry, SCALE, LOOK_RIGHT)
     this.particles.setMobile(this.isMobile)
+    this.ripples = new HeadRipples(this.particles.landings)
+    this.ripples.setMobile(this.isMobile)
     this.place()
     this.scene.add(this.mesh)
     this.scene.add(this.particles.mesh)
+    this.scene.add(this.ripples.mesh)
   }
 
   // TSL: de kleur van het hoofd, per pixel.
@@ -166,6 +171,7 @@ export default class WaterHead {
   setMobile(isMobile) {
     this.isMobile = isMobile
     if (this.particles) this.particles.setMobile(isMobile)
+    if (this.ripples) this.ripples.setMobile(isMobile)
   }
 
   place() {
@@ -173,6 +179,7 @@ export default class WaterHead {
     const y = HIDDEN_Y * (1 - this.height)
     this.mesh.position.set(this.x, y, DISTANCE_Z)
     this.particles.setOrigin(this.x, y, DISTANCE_Z)
+    this.ripples.setOrigin(this.x, y, DISTANCE_Z)
     // Onder water tekenen we het hoofd niet, en als het uiteengevallen is ook niet meer.
     this.mesh.visible = this.height > 0.001 && this.burst < SPLIT_FADE
   }
@@ -185,6 +192,7 @@ export default class WaterHead {
     this.burst += (this.burstTarget - this.burst) * step
     this.dissolve.value = 1 - ease(this.burst, 0, SPLIT_FADE)
     this.particles.setFall(this.burst)
+    this.ripples.setFall(this.burst)
     this.place()
   }
 
@@ -193,7 +201,9 @@ export default class WaterHead {
     if (!this.mesh) return
     this.scene.remove(this.mesh)
     this.scene.remove(this.particles.mesh)
+    this.scene.remove(this.ripples.mesh)
     this.particles.dispose()
+    this.ripples.dispose()
     this.geometry.dispose()
     this.material.dispose()
     this.goldMap.dispose()

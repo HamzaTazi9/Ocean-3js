@@ -64,6 +64,7 @@ export default class HeadParticles {
       ;[order[i], order[j]] = [order[j], order[i]]
     }
 
+    this.landings = [] // waar en wanneer deeltjes het water raken: de rimpels gebruiken dit
     const start = new Float32Array(MAX_PARTICLES * 3)
     const velocity = new Float32Array(MAX_PARTICLES * 3)
     const size = new Float32Array(MAX_PARTICLES)
@@ -83,16 +84,25 @@ export default class HeadParticles {
       // Ze vliegen weg van het midden van het hoofd, met een eigen snelheid en een duwtje omhoog.
       const length = Math.hypot(startX, y - HEAD_CENTER_Y, startZ) || 1
       const speed = 0.6 + dice() * 1.8
-      velocity.set(
-        [(startX / length) * speed + (dice() - 0.5) * 0.8, ((y - HEAD_CENTER_Y) / length) * speed + 0.5 + dice() * 1.5, (startZ / length) * speed + (dice() - 0.5) * 0.8],
-        i * 3,
-      )
+      const speedX = (startX / length) * speed + (dice() - 0.5) * 0.8
+      const speedY = ((y - HEAD_CENTER_Y) / length) * speed + 0.5 + dice() * 1.5
+      const speedZ = (startZ / length) * speed + (dice() - 0.5) * 0.8
+      velocity.set([speedX, speedY, speedZ], i * 3)
+      this.rememberLanding(startX, y, startZ, speedX, speedY, speedZ)
       size[i] = MIN_SIZE + dice() * (MAX_SIZE - MIN_SIZE)
     }
 
     this.geometry.setAttribute('start', new InstancedBufferAttribute(start, 3))
     this.geometry.setAttribute('velocity', new InstancedBufferAttribute(velocity, 3))
     this.geometry.setAttribute('size', new InstancedBufferAttribute(size, 1))
+  }
+
+  // Rekent uit wanneer en waar een deeltje het water raakt (hoogte 0), met dezelfde formule als de shader:
+  // hoogte = begin + snelheid x tijd - de helft van g x tijd x tijd.
+  rememberLanding(x, y, z, speedX, speedY, speedZ) {
+    if (y < 0.3) return // dit stukje hoofd zit al bij het water
+    const seconds = (speedY + Math.sqrt(speedY * speedY + 2 * GRAVITY * y)) / GRAVITY
+    this.landings.push({ x: x + speedX * seconds, z: z + speedZ * seconds, fall: seconds / FALL_SECONDS })
   }
 
   // TSL: waar een deeltje op dit moment is, en hoe het eruitziet.
