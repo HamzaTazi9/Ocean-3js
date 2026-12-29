@@ -1,5 +1,5 @@
 import { Group, Mesh, MeshBasicNodeMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader } from 'three/webgpu'
-import { texture } from 'three/tsl'
+import { texture, uniform } from 'three/tsl'
 import { distanceToSail } from './Water.js'
 
 // De camera van de homepagina. Sea.js gebruikt deze waarden ook, zodat er maar één plek is.
@@ -23,6 +23,9 @@ const FAR_MARGIN = 1.12
 // Hoe ver ligt het land (de stad en de heuvel samen)? In meter.
 // Alles staat op één afstand. Zo groeit de foto als één geheel, zonder scheve huizen of gaten.
 const LAND_DISTANCE = 14
+// Tussen deze twee afstanden (in meter gevaren) vervaagt het land. Na ongeveer 10 meter is het
+// al onder en naast het beeld geschoven, dus het moet daarvoor klaar zijn. Anders zie je er niets van.
+const LAND_FADE = [6, 9.5]
 
 // De intro: je vertrekt in Marokko en gaat rechtdoor, over de stad heen, de zee op.
 // setProgress(0) = Marokko, setProgress(1) = precies de homepagina.
@@ -37,6 +40,7 @@ export default class Intro {
     this.textures = []
     this.isBuilt = false
     this.sailed = 0 // hoeveel meter je al gevaren hebt
+    this.landOpacity = uniform(1) // 1 = het land is helemaal te zien, 0 = het is weg
     // Hoe zichtbaar de lucht met Ceuta is (1 = helemaal).
     this.backdropFade = 1
     // De camerastand waarmee de foto er precies uitziet zoals het origineel.
@@ -54,7 +58,7 @@ export default class Intro {
     }
 
     // Het land ligt over het water en de lichtjes heen, dus de diepte telt niet mee.
-    const landMaterial = this.createLayerMaterial('3-stad')
+    const landMaterial = this.createLayerMaterial('3-stad', this.landOpacity)
     landMaterial.depthTest = false
     this.land = new Mesh(this.layerGeometry, landMaterial)
     this.land.renderOrder = 3
@@ -71,11 +75,12 @@ export default class Intro {
     return map
   }
 
-  createLayerMaterial(file) {
+  // `fade` is optioneel: een uniform van 0 tot 1 dat de hele laag doorzichtiger maakt.
+  createLayerMaterial(file, fade) {
     const image = texture(this.loadTexture(file))
     const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
     material.colorNode = image.rgb
-    material.opacityNode = image.a
+    material.opacityNode = fade ? image.a.mul(fade) : image.a
     return material
   }
 
@@ -128,6 +133,9 @@ export default class Intro {
     distanceToSail.value = TRAVEL * (1 - travelled)
     this.sailed = TRAVEL * travelled
     if (this.isBuilt) this.moveLand()
+    // Het land wordt langzaam doorzichtig terwijl je er bijna doorheen vaart.
+    const landFade = Math.min(Math.max((this.sailed - LAND_FADE[0]) / (LAND_FADE[1] - LAND_FADE[0]), 0), 1)
+    this.landOpacity.value = 1 - landFade * landFade * (3 - 2 * landFade)
 
     const t = Math.min(Math.max((p - SKY_FADE[0]) / (SKY_FADE[1] - SKY_FADE[0]), 0), 1)
     this.backdropFade = t * t * (3 - 2 * t)
