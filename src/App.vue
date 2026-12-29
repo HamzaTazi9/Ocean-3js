@@ -1,10 +1,10 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Sea from './three/Sea.js'
 import Chapter from './components/Chapter.vue'
 import DreamPicker from './components/DreamPicker.vue'
 import Navigation from './components/Navigation.vue'
-import { haalLichtjesOp, stuurLichtje } from './api.js'
+import { haalLichtjesOp, haalStatsOp, stuurLichtje } from './api.js'
 
 // Het artikel in El País waar het dagboek van Mohamed staat.
 const EL_PAIS_URL =
@@ -48,18 +48,44 @@ const chapters = [
 // De droom die de bezoeker koos. Leeg tot er op een knop is geklikt.
 const gekozenDroom = ref('')
 
+// Hoeveel andere mensen dezelfde droom kozen. null = nog niet bekend, dan tonen we geen zin.
+const aantalAnderen = ref(null)
+
+// Hoeveel lichtjes deze bezoeker zelf al stuurde, per droom. Die tellen we niet mee bij de anderen.
+const eigenLichtjes = {}
+
+// Maakt van het aantal een zin die ook klopt bij 0 en bij 1.
+const anderenZin = computed(() => {
+  if (aantalAnderen.value === null) return ''
+  if (aantalAnderen.value === 0) return `Jij bent de eerste die ${gekozenDroom.value} koos.`
+  if (aantalAnderen.value === 1) return `1 andere persoon koos ook ${gekozenDroom.value}.`
+  return `${aantalAnderen.value} mensen kozen ook ${gekozenDroom.value}.`
+})
+
 const sceneContainer = ref(null)
 const startSection = ref(null)
 const headSection = ref(null)
 let sea = null
 
 // Onthoudt de gekozen droom, laat het lichtje van de bezoeker vertrekken
-// en stuurt de droom naar de backend. We wachten niet op het antwoord:
-// het lichtje vertrekt ook als de backend traag is of uit staat.
-function kiesDroom(droom) {
+// en stuurt de droom naar de backend. Het lichtje wacht niet op het antwoord:
+// het vertrekt ook als de backend traag is of uit staat.
+async function kiesDroom(droom) {
   gekozenDroom.value = droom
+  aantalAnderen.value = null
   sea.launchLight(droom)
-  stuurLichtje(droom)
+
+  const lichtje = await stuurLichtje(droom)
+  if (lichtje) eigenLichtjes[droom] = (eigenLichtjes[droom] ?? 0) + 1
+  toonAantalAnderen(droom)
+}
+
+// Vraagt aan de backend hoeveel mensen deze droom kozen en trekt de eigen lichtjes daarvan af.
+async function toonAantalAnderen(droom) {
+  const stats = await haalStatsOp()
+  // Geen antwoord, of de bezoeker koos intussen een andere droom? Dan tonen we dit aantal niet.
+  if (!stats || gekozenDroom.value !== droom) return
+  aantalAnderen.value = Math.max(0, stats.dromen[droom].totaal - (eigenLichtjes[droom] ?? 0))
 }
 
 // Rekent uit hoe ver de bezoeker voorbij START gescrold is en geeft dat door aan de scène.
@@ -129,6 +155,7 @@ onBeforeUnmount(() => {
     <p class="dream-subtitle">Kies één droom. Je lichtje vertrekt, het toeval beslist.</p>
     <DreamPicker @kies="kiesDroom" />
     <p v-if="gekozenDroom" class="chosen-dream">Je koos: {{ gekozenDroom }}</p>
+    <p v-if="anderenZin" class="same-dream">{{ anderenZin }}</p>
   </section>
 </template>
 
@@ -229,6 +256,13 @@ body {
   color: #e9dfce;
   font-size: 1.25rem;
   font-style: italic;
+}
+
+/* De zin "7 mensen kozen ook thuis.", vlak onder "Je koos: ...". */
+.same-dream {
+  margin: 0.4rem 0 0;
+  color: #e9dfce;
+  font-size: 1.25rem;
 }
 
 /* De titel en de ondertitel in een klassiek lettertype met schreef. */
