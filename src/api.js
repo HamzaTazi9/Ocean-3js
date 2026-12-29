@@ -16,6 +16,18 @@ export async function haalLichtjesOp() {
   }
 }
 
+// Haalt op hoeveel lichtjes er zijn, per droom en per afloop.
+// Geeft de aantallen terug, of null als dat niet lukt.
+export async function haalStatsOp() {
+  try {
+    const response = await fetch(`${API_URL}/lichtjes/stats`)
+    if (!response.ok) return null
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
 // Stuurt de gekozen droom naar de backend. De backend kiest de afloop en bewaart het lichtje.
 // Geeft het opgeslagen lichtje terug, of null als dat niet lukt.
 export async function stuurLichtje(droom) {
