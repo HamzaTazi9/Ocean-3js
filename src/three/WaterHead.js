@@ -14,12 +14,15 @@ import {
   smoothstep,
   texture,
   time,
+  uniform,
   uv,
   vec2,
   vec3,
   viewportSharedTexture,
 } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import HeadParticles from './HeadParticles.js'
+import HeadRipples from './HeadRipples.js'
 
 const MODEL_URL = '/models/waterhoofd.glb'
 
@@ -39,11 +42,12 @@ const LOOK_RIGHT = 0.75 // het hoofd is naar rechts gedraaid, zodat het naar Ceu
 const HIDDEN_Y = -4 // zo diep dat het hoofd helemaal onder water zit
 const WIDE_ASPECT = 1.3 // vanaf deze verhouding (breedte / hoogte) past het hoofd naast de tekst
 
-// Wanneer het hoofd stijgt en zakt, als deel van hoofdstuk 1 (0 = begin, 1 = einde).
+// Wanneer het hoofd stijgt en uiteenvalt, als deel van hoofdstuk 1 (0 = begin, 1 = einde).
 const RISE_START = 0
 const RISE_END = 0.42
-const SINK_START = 0.68
-const SINK_END = 0.95
+const BURST_START = 0.68
+const BURST_END = 0.95
+const SPLIT_FADE = 0.1 // zo snel (als deel van het uiteenvallen) maakt het hoofd plaats voor de deeltjes
 const LOAD_FROM = -0.6 // het model laadt pas als hoofdstuk 1 dichterbij komt
 
 const SMOOTHNESS = 2.4 // hoe snel het hoofd het scrollen volgt: lager = trager en rustiger
@@ -67,16 +71,24 @@ export default class WaterHead {
     this.isDisposed = false
     this.target = 0 // hoe hoog het hoofd moet komen (0 = onder water, 1 = helemaal boven)
     this.height = 0 // hoe hoog het nu is
+    this.burstTarget = 0 // hoever het hoofd uiteen moet vallen (0 = heel, 1 = helemaal gevallen)
+    this.burst = 0 // hoever het nu is
+    this.particles = null // komt er pas als het model geladen is
+    this.ripples = null // de ringen op het water waar de deeltjes landen
+    this.isMobile = false
+    this.dissolve = uniform(1) // 1 = het hoofd is helemaal te zien, 0 = het is vervangen door deeltjes
     this.x = 0
   }
 
   // Wordt aangeroepen bij het scrollen: 0 = hoofdstuk 1 begint, 1 = hoofdstuk 1 is voorbij.
   setProgress(progress) {
     if (progress > LOAD_FROM) this.load()
-    const risen = ease(progress, RISE_START, RISE_END)
-    const sunk = ease(progress, SINK_START, SINK_END)
-    this.target = risen * (1 - sunk)
-    if (reducedMotion) this.target = Math.round(this.target)
+    this.target = ease(progress, RISE_START, RISE_END)
+    this.burstTarget = ease(progress, BURST_START, BURST_END)
+    if (reducedMotion) {
+      this.target = Math.round(this.target)
+      this.burstTarget = Math.round(this.burstTarget)
+    }
   }
 
   async load() {
@@ -104,8 +116,14 @@ export default class WaterHead {
     this.mesh.scale.setScalar(SCALE)
     this.mesh.rotation.y = LOOK_RIGHT
     this.mesh.renderOrder = 2 // na de zee, de mist en de lichtjes: die zie je door het hoofd heen
+    this.particles = new HeadParticles(this.geometry, SCALE, LOOK_RIGHT)
+    this.particles.setMobile(this.isMobile)
+    this.ripples = new HeadRipples(this.particles.landings)
+    this.ripples.setMobile(this.isMobile)
     this.place()
     this.scene.add(this.mesh)
+    this.scene.add(this.particles.mesh)
+    this.scene.add(this.ripples.mesh)
   }
 
   // TSL: de kleur van het hoofd, per pixel.
@@ -135,7 +153,7 @@ export default class WaterHead {
       .add(color(GLINT_COLOR).mul(glint))
       .add(gold)
     // 5. Vlak boven het water lost het hoofd op in de zee, zodat er geen harde rand is.
-    material.opacityNode = smoothstep(0, 0.9, positionWorld.y)
+    material.opacityNode = smoothstep(0, 0.9, positionWorld.y).mul(this.dissolve)
     return material
   }
 
@@ -149,10 +167,21 @@ export default class WaterHead {
     this.place()
   }
 
+  // Op gsm tekenen we minder deeltjes.
+  setMobile(isMobile) {
+    this.isMobile = isMobile
+    if (this.particles) this.particles.setMobile(isMobile)
+    if (this.ripples) this.ripples.setMobile(isMobile)
+  }
+
   place() {
     if (!this.mesh) return
-    this.mesh.position.set(this.x, HIDDEN_Y * (1 - this.height), DISTANCE_Z)
-    this.mesh.visible = this.height > 0.001 // onder water tekenen we het niet
+    const y = HIDDEN_Y * (1 - this.height)
+    this.mesh.position.set(this.x, y, DISTANCE_Z)
+    this.particles.setOrigin(this.x, y, DISTANCE_Z)
+    this.ripples.setOrigin(this.x, y, DISTANCE_Z)
+    // Onder water tekenen we het hoofd niet, en als het uiteengevallen is ook niet meer.
+    this.mesh.visible = this.height > 0.001 && this.burst < SPLIT_FADE
   }
 
   // Wordt bij elk beeld aangeroepen: het hoofd volgt het scrollen rustig, zonder schokken.
@@ -160,6 +189,10 @@ export default class WaterHead {
     if (!this.mesh) return
     const step = reducedMotion ? 1 : 1 - Math.exp(-SMOOTHNESS * seconds)
     this.height += (this.target - this.height) * step
+    this.burst += (this.burstTarget - this.burst) * step
+    this.dissolve.value = 1 - ease(this.burst, 0, SPLIT_FADE)
+    this.particles.setFall(this.burst)
+    this.ripples.setFall(this.burst)
     this.place()
   }
 
@@ -167,6 +200,10 @@ export default class WaterHead {
     this.isDisposed = true
     if (!this.mesh) return
     this.scene.remove(this.mesh)
+    this.scene.remove(this.particles.mesh)
+    this.scene.remove(this.ripples.mesh)
+    this.particles.dispose()
+    this.ripples.dispose()
     this.geometry.dispose()
     this.material.dispose()
     this.goldMap.dispose()
