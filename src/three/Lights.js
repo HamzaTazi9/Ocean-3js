@@ -68,6 +68,13 @@ const DIMMED = 0.03 // zo zwak worden de andere lichtjes als dat van de bezoeker
 const GROUP_COLOR = 1.5 // hoeveel feller de lichtjes met dezelfde droom schijnen als het lichtje vertrekt
 const RETURN_START = 0.3 // pas na dit deel van de tocht (0 tot 1) komen de andere lichtjes terug
 
+// Een nieuw lichtje van een andere bezoeker gloeit eerst groot op en wordt dan een gewoon lichtje.
+const ARRIVAL_SECONDS = 6 // hoe lang dat samen duurt
+const ARRIVAL_RISE = 0.15 // het deel van die tijd waarin het opgloeit, daarna dooft het rustig uit
+const ARRIVAL_SCALE = 4 // hoeveel keer groter het is als het het felst schijnt
+const ARRIVAL_NEAR = 7 // het verschijnt minstens zo ver van de camera (in meter) ...
+const ARRIVAL_FAR = 14 // ... en hoogstens zo ver, zodat je het goed ziet
+
 // Wie in zijn instellingen "minder beweging" heeft gekozen, krijgt bijna stille weerspiegelingen.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const MOTION_SPEED = reducedMotion ? 0.1 : 1
@@ -85,6 +92,10 @@ export default class Lights {
     // En per lichtje zijn plek van voor naar achter, zodat je er in de intro voorbij kunt varen.
     this.startZ = new InstancedBufferAttribute(new Float32Array(MAX_LIGHTS), 1)
     this.geometry.setAttribute('startZ', this.startZ)
+
+    // Per lichtje hoe hard het nog opgloeit omdat het nieuw is: 1 = net aangekomen, 0 = gewoon.
+    this.arrivals = new InstancedBufferAttribute(new Float32Array(MAX_LIGHTS), 1)
+    this.geometry.setAttribute('arrival', this.arrivals)
 
     this.material = new MeshBasicNodeMaterial({
       transparent: true,
@@ -119,10 +130,15 @@ export default class Lights {
     this.chosenDream = uniform(-1)
     const isOwn = instanceIndex.equal(OWN_LIGHT)
     const sameDream = attribute('dream', 'float').equal(this.chosenDream)
-    const strength = isOwn.select(float(1), sameDream.select(float(1), this.othersStrength)).toVarying()
+    // TSL: een nieuw lichtje blijft helder, ook als de andere lichtjes net zwakker zijn.
+    const arrival = attribute('arrival', 'float')
+    const strength = max(
+      isOwn.select(float(1), sameDream.select(float(1), this.othersStrength)),
+      arrival,
+    ).toVarying()
     // Het midden is bijna wit en naar buiten toe zie je de droomkleur, zoals bij een echte lantaarn.
     // `output` is de kleur die Three.js al berekend heeft; daar tellen we wit licht bij op.
-    const whiteLight = isOwn.select(float(OWN_LIGHT_CENTER), float(0)).toVarying()
+    const whiteLight = isOwn.select(float(OWN_LIGHT_CENTER), arrival.mul(OWN_LIGHT_CENTER)).toVarying()
     const center = float(1).sub(smoothstep(0, 0.2, distanceToCenter))
     const colorStrength = isOwn
       .select(float(OWN_LIGHT_COLOR), sameDream.select(this.groupStrength, float(1)))
@@ -141,6 +157,7 @@ export default class Lights {
     this.mesh = new InstancedMesh(this.geometry, this.material, MAX_LIGHTS)
     this.placeSampleLights()
     this.createOwnLight()
+    this.prepareArrivals()
     this.createReflections()
   }
 
@@ -168,6 +185,7 @@ export default class Lights {
     // Dezelfde lijst met dromen als de lichtjes, zodat de weerspiegeling bij het juiste lichtje hoort.
     this.reflectionGeometry.setAttribute('dream', this.dreamIds)
     this.reflectionGeometry.setAttribute('startZ', this.startZ)
+    this.reflectionGeometry.setAttribute('arrival', this.arrivals)
 
     this.reflectionMaterial = new MeshBasicNodeMaterial({
       transparent: true,
@@ -200,10 +218,10 @@ export default class Lights {
     // Als de andere lichtjes zwakker worden, wordt hun weerspiegeling dat ook.
     // Lichtjes met de gekozen droom blijven helder, net als het lichtje zelf.
     const sameDream = attribute('dream', 'float').equal(this.chosenDream)
-    const strength = instanceIndex
-      .equal(OWN_LIGHT)
-      .select(float(1), sameDream.select(float(1), this.othersStrength))
-      .toVarying()
+    const strength = max(
+      instanceIndex.equal(OWN_LIGHT).select(float(1), sameDream.select(float(1), this.othersStrength)),
+      attribute('arrival', 'float'),
+    ).toVarying()
     this.reflectionMaterial.opacityNode = reflection.mul(0.5).add(ripples).mul(strength)
     // TSL: het vlakje golft mee, net als het water eronder.
     this.reflectionMaterial.positionNode = this.floatOnWater()
@@ -260,6 +278,87 @@ export default class Lights {
     this.dreamIds.needsUpdate = true
   }
 
+  // Alles wat we nodig hebben om nieuwe lichtjes te laten verschijnen.
+  prepareArrivals() {
+    this.newLights = [] // de lichtjes die nu aan het opgloeien zijn
+    this.nextPlace = 0 // welke kopie het volgende nieuwe lichtje krijgt, zie takePlace()
+    this.cameraZ = 0 // waar de camera staat en hoeveel meter je opzij ziet, zie setView()
+    this.viewSlope = 1
+    this.arrivalHelper = new Object3D() // hergebruiken we voor elk nieuw lichtje
+    this.arrivalColor = new Color()
+  }
+
+  // Wordt door Sea.js aangeroepen. Zo weten we welk stuk water in beeld is, ook op een smal scherm.
+  setView(camera) {
+    this.cameraZ = camera.position.z
+    // Per meter afstand zie je zoveel meter naar links en naar rechts.
+    this.viewSlope = Math.tan((camera.fov / 2) * (Math.PI / 180)) * camera.aspect
+  }
+
+  // Zet een nieuw lichtje van een andere bezoeker op het water, ergens dichtbij en in beeld.
+  addLight(droom) {
+    const dreamNumber = DREAM_NAMES.indexOf(droom)
+    if (dreamNumber === -1) return // een droom die we niet kennen, slaan we over
+
+    const index = this.takePlace()
+    const distance = randomBetween(ARRIVAL_NEAR, ARRIVAL_FAR)
+    const side = distance * this.viewSlope * 0.8 // 0,8: niet helemaal tegen de rand van het scherm
+    this.mesh.setColorAt(index, this.arrivalColor.set(DREAM_COLORS[droom]))
+    this.mesh.instanceColor.needsUpdate = true
+    this.dreamIds.setX(index, dreamNumber)
+    this.dreamIds.needsUpdate = true
+
+    const newLight = {
+      index,
+      x: randomBetween(-side, side),
+      z: this.cameraZ - distance,
+      elapsed: 0,
+    }
+    this.startZ.setX(index, newLight.z)
+    this.startZ.needsUpdate = true
+    this.newLights.push(newLight)
+    this.placeNewLight(newLight)
+  }
+
+  // Er komt geen kopie bij, want dan zou de zee steeds zwaarder worden om te tekenen.
+  // Het nieuwe lichtje neemt de plaats in van een ander, te beginnen bij het laatste dat we tekenen.
+  // Daar staan de voorbeeldlichtjes, of anders de oudste echte lichtjes.
+  takePlace() {
+    this.nextPlace -= 1
+    const isValid = this.nextPlace > OWN_LIGHT && this.nextPlace < this.mesh.count
+    if (!isValid) this.nextPlace = this.mesh.count - 1
+    return this.nextPlace
+  }
+
+  // Schrijft de grootte en de gloed van een nieuw lichtje in de InstancedMesh.
+  placeNewLight({ index, x, z, elapsed }) {
+    const progress = Math.min(1, elapsed / ARRIVAL_SECONDS)
+    const appear = Math.min(1, progress / ARRIVAL_RISE) // eerst van niets naar groot en fel
+    const fade = Math.max(0, (progress - ARRIVAL_RISE) / (1 - ARRIVAL_RISE)) // en daarna rustig terug
+    const glow = appear * (1 - smooth(fade))
+    const scale = appear * mix(1, ARRIVAL_SCALE, glow)
+
+    // Een groter lichtje moet ook iets hoger liggen, net als het eigen lichtje.
+    this.arrivalHelper.position.set(x, (LIGHT_SIZE / 4) * scale, z)
+    this.arrivalHelper.scale.setScalar(scale)
+    this.arrivalHelper.updateMatrix()
+    this.mesh.setMatrixAt(index, this.arrivalHelper.matrix)
+    this.mesh.instanceMatrix.needsUpdate = true
+    this.arrivals.setX(index, glow)
+    this.arrivals.needsUpdate = true
+  }
+
+  // Laat de nieuwe lichtjes een stukje verder opgloeien of uitdoven.
+  updateNewLights(seconds) {
+    // Van achter naar voor, zodat we een lichtje dat klaar is veilig uit de lijst kunnen halen.
+    for (let i = this.newLights.length - 1; i >= 0; i--) {
+      const newLight = this.newLights[i]
+      newLight.elapsed += seconds
+      this.placeNewLight(newLight)
+      if (newLight.elapsed >= ARRIVAL_SECONDS) this.newLights.splice(i, 1)
+    }
+  }
+
   // Het lichtje van de bezoeker. Het bestaat al, maar met grootte 0,
   // zodat je het pas ziet als er een droom gekozen is.
   createOwnLight() {
@@ -299,6 +398,7 @@ export default class Lights {
   // Wordt door Sea.js bij elk beeld aangeroepen. `seconds` is de tijd sinds het vorige beeld.
   // Zo drijft het lichtje op elk scherm even snel, ook als dat minder beelden per seconde toont.
   update(seconds) {
+    this.updateNewLights(seconds)
     if (!this.isTravelling) return
 
     this.elapsed += seconds
@@ -333,7 +433,7 @@ export default class Lights {
   dimOthers(travelled, seconds) {
     // `back` loopt van 0 tot 1 vanaf RETURN_START; het zachte begin en einde maken het rustig.
     const back = Math.min(1, Math.max(0, (travelled - RETURN_START) / (1 - RETURN_START)))
-    const soft = back * back * (3 - 2 * back)
+    const soft = smooth(back)
     const step = Math.min(1, seconds * 2) // elk beeld een klein stukje dichter bij het doel
     this.othersStrength.value = mix(this.othersStrength.value, mix(DIMMED, 1, soft), step)
     this.groupStrength.value = mix(this.groupStrength.value, mix(GROUP_COLOR, 1, soft), step)
@@ -357,6 +457,11 @@ export default class Lights {
 // Een getal tussen start en end: bij amount 0 is het start, bij amount 1 is het end.
 function mix(start, end, amount) {
   return start + (end - start) * amount
+}
+
+// Maakt een beweging van 0 naar 1 zacht aan het begin en aan het einde.
+function smooth(amount) {
+  return amount * amount * (3 - 2 * amount)
 }
 
 function randomBetween(min, max) {

@@ -77,6 +77,7 @@ export default class Sea {
     this.intro.fit()
     this.waterHead.fit(this.camera)
     this.lights.setDestination(this.findCeutaX())
+    this.lights.setView(this.camera)
 
     // Op gsm ook minder mist en minder lichtjes.
     this.mist.setMobile(isMobile)
@@ -142,6 +143,11 @@ export default class Sea {
   // Zet de lichtjes uit de backend op de zee.
   setLights(lichtjes) {
     this.lights.setLights(lichtjes)
+  }
+
+  // Laat het nieuwe lichtje van een andere bezoeker verschijnen.
+  addLight(droom) {
+    this.lights.addLight(droom)
   }
 
   // De browser geeft bij elk beeld de tijd mee, in milliseconden.

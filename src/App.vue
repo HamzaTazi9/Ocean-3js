@@ -6,6 +6,7 @@ import DreamConfirm from './components/DreamConfirm.vue'
 import DreamPicker from './components/DreamPicker.vue'
 import Navigation from './components/Navigation.vue'
 import { haalLichtjesOp, haalStatsOp, stuurLichtje } from './api.js'
+import { luisterNaarLichtjes } from './live.js'
 
 // Het artikel in El País waar het dagboek van Mohamed staat.
 const EL_PAIS_URL =
@@ -74,6 +75,10 @@ const startSection = ref(null)
 const headSection = ref(null)
 const dreamPicker = ref(null)
 let sea = null
+let stopMetLuisteren = null
+
+// Het antwoord van de backend op de eigen keuze. null = deze bezoeker koos nog niets.
+let eigenAntwoord = null
 
 // Leest de bewaarde keuze. Sommige browsers blokkeren localStorage: dan begint de bezoeker gewoon opnieuw.
 function leesKeuze() {
@@ -124,7 +129,8 @@ async function kiesDroom(droom) {
   aantalAnderen.value = null
   sea.launchLight(droom)
 
-  const lichtje = await stuurLichtje(droom)
+  eigenAntwoord = stuurLichtje(droom)
+  const lichtje = await eigenAntwoord
   if (!lichtje) {
     // Niet bewaard (backend uit): de bezoeker mag het opnieuw proberen.
     keuzeVast.value = false
@@ -132,6 +138,15 @@ async function kiesDroom(droom) {
   }
   bewaarKeuze(droom)
   toonAantalAnderen(droom)
+}
+
+// Zet het lichtje van een andere bezoeker op zee. De backend stuurt het bericht naar iedereen, ook naar
+// wie het lichtje zelf koos. Is de eigen keuze nog onderweg, dan wachten we eerst op het antwoord:
+// daarin staat het _id waaraan we ons eigen lichtje herkennen. Dat vaart al, dus dat slaan we over.
+async function toonNieuwLichtje(lichtje) {
+  const eigenLichtje = await eigenAntwoord
+  if (eigenLichtje?._id === lichtje._id) return
+  sea.addLight(lichtje.droom)
 }
 
 // Vraagt aan de backend hoeveel mensen deze droom kozen en trekt het eigen lichtje daarvan af.
@@ -159,6 +174,9 @@ onMounted(async () => {
   window.addEventListener('scroll', volgScroll, { passive: true })
   window.addEventListener('resize', volgScroll)
 
+  // Vanaf nu verschijnen nieuwe lichtjes van andere bezoekers vanzelf, zonder te herladen.
+  stopMetLuisteren = luisterNaarLichtjes(toonNieuwLichtje)
+
   // Koos deze bezoeker al bij een vorig bezoek? Dan tonen we meteen weer hoeveel anderen dat ook deden.
   if (keuzeVast.value) toonAantalAnderen(gekozenDroom.value)
 
@@ -170,6 +188,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', volgScroll)
   window.removeEventListener('resize', volgScroll)
+  stopMetLuisteren()
   sea.dispose()
 })
 </script>
