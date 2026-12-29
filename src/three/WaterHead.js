@@ -46,9 +46,11 @@ const WIDE_ASPECT = 1.3 // vanaf deze verhouding (breedte / hoogte) past het hoo
 
 // Wanneer het hoofd stijgt en uiteenvalt, als deel van hoofdstuk 1 (0 = begin, 1 = einde).
 const RISE_START = 0
-const RISE_END = 0.42
+const RISE_END = 0.30
 const BURST_START = 0.68
 const BURST_END = 0.95
+// Hoe sterk de gouden lijntjes van het model oplichten. Laag houdt het gezicht rustig, zonder uitdrukking.
+const GOLD_STRENGTH = 0.25
 const SPLIT_FADE = 0.1 // zo snel (als deel van het uiteenvallen) maakt het hoofd plaats voor de deeltjes
 const LOAD_FROM = -0.6 // het model laadt pas als hoofdstuk 1 dichterbij komt
 
@@ -191,7 +193,7 @@ export default class WaterHead {
     // 4. De zon schittert op de natte rand, en de gouden lijntjes komen uit het model.
     const sun = normalize(vec3(...SUN_DIRECTION))
     const glint = max(dot(mirrored, sun), 0).pow(110).mul(1.5)
-    const gold = texture(this.goldMap).rgb.mul(0.5)
+    const gold = texture(this.goldMap).rgb.mul(GOLD_STRENGTH)
 
     material.colorNode = mix(inside, sky, edge.mul(0.95).add(0.05))
       .add(color(GLINT_COLOR).mul(glint))
