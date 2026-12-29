@@ -1,4 +1,4 @@
-import { Mesh, MeshBasicNodeMaterial } from 'three/webgpu'
+import { AnimationMixer, Group, Mesh, MeshBasicNodeMaterial } from 'three/webgpu'
 import {
   color,
   dot,
@@ -6,6 +6,7 @@ import {
   max,
   mix,
   normalMap,
+  normalView,
   normalize,
   positionWorld,
   positionViewDirection,
@@ -22,6 +23,7 @@ import {
 } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import HeadParticles from './HeadParticles.js'
+import HeadRing from './HeadRing.js'
 import HeadRipples from './HeadRipples.js'
 
 const MODEL_URL = '/models/waterhoofd.glb'
@@ -50,6 +52,9 @@ const BURST_END = 0.95
 const SPLIT_FADE = 0.1 // zo snel (als deel van het uiteenvallen) maakt het hoofd plaats voor de deeltjes
 const LOAD_FROM = -0.6 // het model laadt pas als hoofdstuk 1 dichterbij komt
 
+const DROPLET_COLOR = '#CFE6EA' // druppels en bubbels zijn iets lichter dan het hoofd zelf
+const LIFE_ANIMATIONS = ['Bubbels_Drijven', 'Druppels_Drijven'] // de animaties van het model die we afspelen
+
 const SMOOTHNESS = 2.4 // hoe snel het hoofd het scrollen volgt: lager = trager en rustiger
 
 // Wie "minder beweging" heeft gekozen, ziet het hoofd meteen staan, zonder stijgen of zakken.
@@ -75,6 +80,9 @@ export default class WaterHead {
     this.burst = 0 // hoever het nu is
     this.particles = null // komt er pas als het model geladen is
     this.ripples = null // de ringen op het water waar de deeltjes landen
+    this.ring = null // de rimpelring om het hoofd
+    this.life = null // de druppels en bubbels, uit het model
+    this.mixer = null // speelt hun animatie af
     this.isMobile = false
     this.dissolve = uniform(1) // 1 = het hoofd is helemaal te zien, 0 = het is vervangen door deeltjes
     this.x = 0
@@ -96,7 +104,7 @@ export default class WaterHead {
     this.isLoading = true
     try {
       const model = await new GLTFLoader().loadAsync(MODEL_URL)
-      this.build(model.scene)
+      this.build(model.scene, model.animations)
     } catch {
       // Lukt het laden niet, dan blijft de zee gewoon zonder hoofd.
       console.warn('Het waterhoofd kon niet geladen worden.')
@@ -104,7 +112,7 @@ export default class WaterHead {
   }
 
   // Haalt het hoofd uit het model en geeft het ons eigen watermateriaal.
-  build(model) {
+  build(model, animations) {
     if (this.isDisposed) return
     const head = model.getObjectByName('Waterhoofd')
     this.goldMap = head.material.emissiveMap
@@ -120,10 +128,46 @@ export default class WaterHead {
     this.particles.setMobile(this.isMobile)
     this.ripples = new HeadRipples(this.particles.landings)
     this.ripples.setMobile(this.isMobile)
+    this.ring = new HeadRing(reducedMotion)
+    this.createLife(model, animations)
     this.place()
     this.scene.add(this.mesh)
     this.scene.add(this.particles.mesh)
     this.scene.add(this.ripples.mesh)
+    this.scene.add(this.ring.mesh)
+    this.scene.add(this.life)
+  }
+
+  // Haalt de druppels en bubbels uit het model, geeft ze ons watermateriaal en speelt hun animatie af.
+  createLife(model, animations) {
+    this.life = new Group()
+    this.life.scale.setScalar(SCALE)
+    this.life.rotation.y = LOOK_RIGHT
+    this.lifeMaterial = this.createDropletMaterial()
+    for (const name of ['Bubbels', 'Druppels']) {
+      const part = model.getObjectByName(name)
+      part.material.dispose() // het glasmateriaal uit het model gebruiken we niet
+      part.material = this.lifeMaterial
+      part.renderOrder = 3 // na het hoofd
+      this.life.add(part)
+    }
+    // De animaties in het model laten de druppels en bubbels langzaam drijven.
+    this.mixer = new AnimationMixer(this.life)
+    for (const clip of animations) {
+      if (LIFE_ANIMATIONS.includes(clip.name)) this.mixer.clipAction(clip).play()
+    }
+  }
+
+  // TSL: een druppel of bubbel van water: je ziet de zee erdoor, met een lichte rand en een glinstering.
+  createDropletMaterial() {
+    const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+    const facing = max(dot(normalView, positionViewDirection), 0)
+    const edge = float(1).sub(facing).pow(2)
+    const behind = viewportSharedTexture(screenUV.add(normalView.xy.mul(0.04))).rgb
+    material.colorNode = mix(behind.mul(color(WATER_TINT)), color(DROPLET_COLOR), edge.mul(0.8).add(0.1))
+    // Vlak boven het water lossen ze op in de zee, net als het hoofd, en ze verdwijnen met het hoofd.
+    material.opacityNode = smoothstep(0, 0.9, positionWorld.y).mul(this.dissolve).mul(0.85)
+    return material
   }
 
   // TSL: de kleur van het hoofd, per pixel.
@@ -178,10 +222,13 @@ export default class WaterHead {
     if (!this.mesh) return
     const y = HIDDEN_Y * (1 - this.height)
     this.mesh.position.set(this.x, y, DISTANCE_Z)
+    this.life.position.copy(this.mesh.position)
+    this.ring.setOrigin(this.x, DISTANCE_Z)
     this.particles.setOrigin(this.x, y, DISTANCE_Z)
     this.ripples.setOrigin(this.x, y, DISTANCE_Z)
     // Onder water tekenen we het hoofd niet, en als het uiteengevallen is ook niet meer.
     this.mesh.visible = this.height > 0.001 && this.burst < SPLIT_FADE
+    this.life.visible = this.mesh.visible
   }
 
   // Wordt bij elk beeld aangeroepen: het hoofd volgt het scrollen rustig, zonder schokken.
@@ -191,6 +238,9 @@ export default class WaterHead {
     this.height += (this.target - this.height) * step
     this.burst += (this.burstTarget - this.burst) * step
     this.dissolve.value = 1 - ease(this.burst, 0, SPLIT_FADE)
+    // Bij "minder beweging" staan de druppels en bubbels stil.
+    if (!reducedMotion) this.mixer.update(seconds)
+    this.ring.setStrength(this.height * this.dissolve.value)
     this.particles.setFall(this.burst)
     this.ripples.setFall(this.burst)
     this.place()
@@ -202,6 +252,12 @@ export default class WaterHead {
     this.scene.remove(this.mesh)
     this.scene.remove(this.particles.mesh)
     this.scene.remove(this.ripples.mesh)
+    this.scene.remove(this.ring.mesh)
+    this.scene.remove(this.life)
+    this.mixer.stopAllAction()
+    this.lifeMaterial.dispose()
+    for (const part of this.life.children) part.geometry.dispose()
+    this.ring.dispose()
     this.particles.dispose()
     this.ripples.dispose()
     this.geometry.dispose()
